@@ -15,7 +15,9 @@
       case 'nuvem': return 'Limpe todas as nuvens';
       case 'gelo': return 'Quebre todo o gelo';
       case 'bloco': return 'Quebre todo o cristal bruto';
-      case 'estrela': return `Traga ${o.n} estrela${o.n > 1 ? 's' : ''} cadente${o.n > 1 ? 's' : ''} até embaixo`;
+      case 'estrela': return o.presos && o.presos >= o.n ? `Liberte ${o.n} bichinho${o.n > 1 ? 's' : ''} do gelo e leve até o rodapé`
+        : `Leve ${o.n} bichinho${o.n > 1 ? 's' : ''} até o rodapé${o.presos ? ` (${o.presos} preso${o.presos > 1 ? 's' : ''} no gelo)` : ''}`;
+      case 'tesouro': return `Encontre ${o.n} tesouro${o.n > 1 ? 's' : ''} escondido${o.n > 1 ? 's' : ''}`;
     }
     return '';
   }
@@ -28,7 +30,9 @@
     cor: { titulo: 'Juntar cores', texto: 'Estoure as joias da cor pedida. O contador no alto mostra quantas faltam.', icones: [['cor', 0]] },
     especiais: { titulo: 'Joias especiais', especiais: true },
     nuvem: { titulo: 'Nuvens', texto: 'Estoure as joias que estão em cima das nuvens para limpar o céu. A nuvem rosa tem duas camadas.', icones: [['nuvem']] },
-    estrela: { titulo: 'Estrelas cadentes', texto: 'Leve cada estrela cadente até a última casa da coluna. Ela não estoura: abra caminho embaixo dela.', icones: [['estrela']] },
+    estrela: { titulo: 'Bichinhos', texto: 'Os bichinhos querem escapar pelo rodapé. Eles não estouram: abra caminho embaixo deles até a última casa da coluna.', icones: [['estrela']] },
+    preso: { titulo: 'Bichinhos presos', texto: 'Alguns bichinhos estão presos no gelo. Faça combinações ao lado ou use especiais para quebrar o gelo, e depois leve cada um até o rodapé.', icones: [['estrela'], ['gelo']] },
+    tesouro: { titulo: 'Tesouros escondidos', texto: 'O baú no canto da casa mostra um tesouro escondido embaixo da nuvem ou do cristal. Limpe a casa até o fim para pegar o tesouro.', icones: [['tesouro'], ['nuvem']] },
     gelo: { titulo: 'Gelo', texto: 'O gelo prende a joia. Use a joia presa numa combinação, ou acerte com um especial, para quebrar.', icones: [['gelo']] },
     bloco: { titulo: 'Cristal bruto', texto: 'Ele ocupa a casa. Faça combinações ao lado dele ou use especiais. Depois de quebrado, nunca volta.', icones: [['bloco']] }
   };
@@ -137,7 +141,7 @@
       ${J.temPresente(n) && !J.d.presentes[n] ? `<p class="presente-aviso">${I.presente} Ao concluir: +1 de cada reforço</p>` : ''}
       <button class="bt grande" id="comecar">Jogar</button></div>`);
     U.$('#comecar', p).onclick = () => {
-      CC.som.tocar('botao'); if (!J.vidas()) { U.fecharFolha(); semVidas(); return; } if (f.ensina) J.viu('ensino-' + f.ensina);
+      CC.som.tocar('botao'); if (f.ensina) J.viu('ensino-' + f.ensina);
       U.fecharFolha(); U.mostrar('partida', { n });
     };
   }
@@ -171,15 +175,16 @@
     const J = CC.jogador, n = J.vidas();
     const p = U.folha(`<div class="pre"><div class="coracao-grande">${I.vida}<b>${n}</b></div>
       <h2>${n ? 'Suas vidas' : 'Sem vidas'}</h2>
-      <p>${n ? `Você tem ${n} de ${CC.config.vidasMax} vidas.` : 'Você usou todas as vidas.'} Você perde uma vida quando os movimentos acabam. Sair ou recomeçar não gasta vida.</p>
-      <p class="movs" id="prox-vida"></p><p class="nota">Cada vida volta sozinha em ${CC.config.vidaMinutos} minutos. A cada ${CC.config.presenteACada} fases novas concluídas, as vidas enchem.</p>
+      <p>Quando os movimentos acabam, você pode gastar 1 vida para ganhar +${CC.config.vidaMovimentos} movimentos e continuar a mesma partida. Sem vidas, a fase recomeça do zero.</p>
+      <p class="movs" id="prox-vida"></p><p class="nota">Você ganha 1 vida a cada fase nova vencida. Abaixo de ${CC.config.vidasMax}, uma vida volta sozinha a cada ${CC.config.vidaMinutos} minutos, e a cada ${CC.config.presenteACada} fases novas elas enchem.</p>
       <button class="bt" data-fechar>Ok</button></div>`);
-    const at = () => { const ms = J.proximaVida(), e = U.$('#prox-vida', p); if (!e || !document.body.contains(e)) return clearInterval(r); e.innerHTML = ms ? `Próxima vida em <b>${tempo(ms)}</b>` : '<b>Vidas cheias</b>'; };
+    const at = () => { const ms = J.proximaVida(), e = U.$('#prox-vida', p); if (!e || !document.body.contains(e)) return clearInterval(r); e.innerHTML = ms ? `Próxima vida em <b>${tempo(ms)}</b>` : ''; };
     const r = setInterval(at, 1000); at();
   }
   function comoJogar() {
     U.folha(`<h2>Como jogar</h2>${ensinoHTML('troca')}${ensinoHTML('especiais')}
-      <div class="ensino"><h3>Jogo justo</h3><p>Você tem 5 vidas e perde uma só quando os movimentos acabam; cada vida volta sozinha em 30 minutos, sem compras. Nenhum obstáculo volta depois de quebrado. Se não houver jogada, o tabuleiro é embaralhado de graça. Depois de 3 derrotas seguidas na mesma fase, o céu oferece 5 movimentos extras. Os reforços só são gastos quando você vence: se perder, eles voltam.</p></div>`, { classe: 'longa' });
+      <div class="ensino"><h3>Vidas</h3><p>Acabaram os movimentos? Gaste 1 vida para ganhar +10 movimentos e seguir na mesma partida, ou desista. Sem vidas, a fase recomeça. Você ganha 1 vida a cada fase nova vencida, e abaixo de 5 elas voltam sozinhas com o tempo. Não há compra de vidas.</p></div>
+      <div class="ensino"><h3>Jogo justo</h3><p>Nenhum obstáculo volta depois de quebrado. Se não houver jogada, o tabuleiro é embaralhado de graça. Depois de 3 derrotas seguidas na mesma fase, o céu oferece 5 movimentos extras. Os reforços só são gastos quando você vence: se perder, eles voltam.</p></div>`, { classe: 'longa' });
   }
 
   CC.telas = { textoObjetivo, iconeObjetivo, objetivosHTML, preFase, semVidas, vidasHTML, ajustes, comoJogar, ic, NOMES_ESP };

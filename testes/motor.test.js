@@ -147,3 +147,25 @@ test('vidas: perde ao perder, volta com o tempo, presente enche', () => {
   assert.strictEqual(J.vidas(t0 + passo * 6), 0);
   J.vitoria(5, 1, 100); assert.strictEqual(J.vidas(), 5, 'presente enche as vidas');
 });
+
+test('tesouro aparece quando a casa fica limpa e conta no objetivo', () => {
+  const m = new Motor(fase(['......', '......', '..t...', '......', '......', '......'], { objetivos: [{ tipo: 'tesouro' }] }), 9);
+  assert.strictEqual(m.objetivo('tesouro').n, 1);
+  const p = m.novoPasso('explosao', 1); m.atingir(p, 2, 2);
+  assert.ok(m.completo(), 'tesouro achado'); assert.ok(p.camadas.some((c) => c.achou));
+  const m2 = new Motor(fase(['......', '..k...', '......', '......', '......', '......'], { objetivos: [{ tipo: 'tesouro' }] }), 9);
+  const p2 = m2.novoPasso('explosao', 1); m2.atingir(p2, 1, 2); assert.ok(!m2.completo(), 'cristal ainda tem uma camada');
+  const p3 = m2.novoPasso('explosao', 1); m2.atingir(p3, 1, 2); assert.ok(m2.completo());
+});
+
+test('bichinho preso no gelo: combinação ao lado quebra o gelo e ele desce até o rodapé', () => {
+  const m = new Motor(fase(['......', '......', '..p...', '......', '......', '......'], { objetivos: [{ tipo: 'estrela' }] }), 4);
+  const o = m.objetivo('estrela'); assert.strictEqual(o.n, 1); assert.strictEqual(m.g[2][2].peca.tipo, 'estrela');
+  assert.ok(!m.movel(m.g[2][2]), 'preso não se mexe');
+  const p = m.novoPasso('explosao', 1); m.atingir(p, 2, 2); assert.strictEqual(m.g[2][2].gelo, 0);
+  // abre caminho embaixo dele até o rodapé
+  for (let r = 3; r < 6; r++) { const q = m.novoPasso('explosao', 1); m.atingir(q, r, 2); m.cair(); }
+  m.resolver([]);
+  let n = 0; for (let k = 0; k < 6 && !m.completo(); k++) { for (let r = 3; r < 6; r++) { const x = m.g[r][2]; if (x.peca && x.peca.tipo !== 'estrela') { const q = m.novoPasso('explosao', 1); m.atingir(q, r, 2); } } m.cair(); m.resolver([]); n++; }
+  assert.ok(m.completo(), 'bichinho saiu pelo rodapé');
+});

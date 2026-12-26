@@ -176,6 +176,55 @@
     ctx.restore();
   }
 
+  /* Bichinho espacial (objetivo de levar até o rodapé). Três jeitos, pela peça. */
+  const BICHOS = [['#9ff5d0', '#3cc98f', '#1d7a58'], ['#d7c2ff', '#9a72ff', '#5a33b8'], ['#ffd0b5', '#ff8f6b', '#b8482a']];
+  function formaBicho(ctx, R, k) {
+    const [claro, base, escuro] = BICHOS[k % 3];
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,5,40,0.35)'; ctx.beginPath(); ctx.ellipse(0, R * 0.82, R * 0.62, R * 0.14, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = escuro; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round';      // anteninhas
+    ctx.beginPath(); ctx.moveTo(-R * 0.28, -R * 0.5); ctx.quadraticCurveTo(-R * 0.45, -R * 0.85, -R * 0.36, -R * 0.98);
+    ctx.moveTo(R * 0.28, -R * 0.5); ctx.quadraticCurveTo(R * 0.45, -R * 0.85, R * 0.36, -R * 0.98); ctx.stroke();
+    ctx.shadowColor = '#fff6a8'; ctx.shadowBlur = R * 0.3; ctx.fillStyle = '#fff6a8';
+    ctx.beginPath(); ctx.arc(-R * 0.36, -R * 0.98, R * 0.11, 0, TAU); ctx.arc(R * 0.36, -R * 0.98, R * 0.11, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fillStyle = base;                                                               // pezinhos
+    ctx.beginPath(); ctx.ellipse(-R * 0.34, R * 0.72, R * 0.2, R * 0.12, 0, 0, TAU); ctx.ellipse(R * 0.34, R * 0.72, R * 0.2, R * 0.12, 0, 0, TAU); ctx.fill();
+    const g = ctx.createRadialGradient(-R * 0.25, -R * 0.35, R * 0.1, 0, 0, R * 0.85);  // corpo
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, claro); g.addColorStop(1, base);
+    ctx.fillStyle = g; ctx.shadowColor = base; ctx.shadowBlur = R * 0.35;
+    ctx.beginPath(); ctx.ellipse(0, R * 0.08, R * 0.74, R * 0.68, 0, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = escuro; ctx.lineWidth = R * 0.045; ctx.stroke();
+    for (const lado of [-1, 1]) {                                                       // olhos grandes
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(lado * R * 0.25, -R * 0.02, R * 0.2, R * 0.24, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#1b1240'; ctx.beginPath(); ctx.ellipse(lado * R * 0.23, R * 0.03, R * 0.13, R * 0.16, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(lado * R * 0.19 - R * 0.03, -R * 0.04, R * 0.05, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,120,160,0.45)';
+    ctx.beginPath(); ctx.ellipse(-R * 0.48, R * 0.25, R * 0.1, R * 0.06, 0, 0, TAU); ctx.ellipse(R * 0.48, R * 0.25, R * 0.1, R * 0.06, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#1b1240'; ctx.lineWidth = R * 0.05; ctx.beginPath(); ctx.arc(0, R * 0.3, R * 0.12, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(-R * 0.3, -R * 0.42, R * 0.18, R * 0.08, -0.5, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  /* Baú de tesouro (fica escondido sob nuvem ou cristal até a casa ficar limpa). */
+  function formaTesouro(ctx, R) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,200,80,0.8)'; ctx.shadowBlur = R * 0.35;
+    const w = R * 0.9, h = R * 0.62, y0 = -R * 0.05;
+    const caixa = (x, y, ww, hh, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, ww, hh, r) : ctx.rect(x, y, ww, hh); };
+    caixa(-w, y0, w * 2, h, R * 0.12); let g = ctx.createLinearGradient(0, y0, 0, y0 + h);
+    g.addColorStop(0, '#b06a2c'); g.addColorStop(1, '#6e3a14'); ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(-w, y0); ctx.quadraticCurveTo(-w, -R * 0.62, 0, -R * 0.64); ctx.quadraticCurveTo(w, -R * 0.62, w, y0); ctx.closePath();
+    g = ctx.createLinearGradient(0, -R * 0.64, 0, y0); g.addColorStop(0, '#d08a42'); g.addColorStop(1, '#8a4a1c'); ctx.fillStyle = g; ctx.fill();
+    ctx.fillStyle = '#ffd35a';
+    for (const x of [-w * 0.62, w * 0.5]) { ctx.fillRect(x, -R * 0.6, R * 0.13, h + R * 0.55); }
+    ctx.fillRect(-w, y0 - R * 0.04, w * 2, R * 0.09);
+    ctx.strokeStyle = '#5a2c0c'; ctx.lineWidth = R * 0.05; caixa(-w, y0, w * 2, h, R * 0.12); ctx.stroke();
+    ctx.shadowColor = '#7fe8ff'; ctx.shadowBlur = R * 0.3;
+    caminho(ctx, [[0, y0 - R * 0.14], [R * 0.13, y0 + R * 0.04], [0, y0 + R * 0.24], [-R * 0.13, y0 + R * 0.04]]);
+    ctx.fillStyle = '#9ff0ff'; ctx.fill();
+    ctx.restore();
+  }
+
   /* ---------- cache de sprites ---------- */
   const cache = new Map();
   function sprite(chaveS, tam, desenhar) {
@@ -207,7 +256,9 @@
     if (escala <= 0 || alfa <= 0) return;
     ctx.save(); ctx.globalAlpha = alfa; ctx.translate(x, y); ctx.scale(escala, escala);
     if (pc.tipo === 'estrela') {
-      const s = sprite('estrela', tam, formaEstrelaCadente); ctx.translate(0, Math.sin(t * 3) * tam * 0.04); ctx.drawImage(s, -s.width / 2, -s.height / 2);
+      const k = (pc.id || 0) % 3, s = sprite('bicho' + k, tam, (c, R) => formaBicho(c, R * 0.86, k));
+      ctx.translate(0, -Math.abs(Math.sin(t * 3.2)) * tam * 0.06); ctx.rotate(Math.sin(t * 3.2) * 0.06);   // pulinhos
+      ctx.drawImage(s, -s.width / 2, -s.height / 2);
     } else if (pc.esp === 'prisma') {
       formaPrisma(ctx, tam / 2 * 0.98, t);
     } else {
@@ -313,7 +364,7 @@
   function obstaculo(ctx, tipo, x, y, L, camadas, dpr) {
     if (!camadas) return;
     const tam = Math.round(L * (dpr || 1)), s = sprite(tipo + camadas, tam, (c, R) => {
-      const f = { nuvem, gelo, bloco }[tipo]; f(c, 0, 0, R * 2, camadas, 0);
+      const f = { nuvem, gelo, bloco, tesouro: (cc, x, y, LL) => { cc.translate(LL * 0.3, LL * 0.3); formaTesouro(cc, LL * 0.2); } }[tipo]; f(c, 0, 0, R * 2, camadas, 0);
     });
     ctx.drawImage(s, x - s.width / (2 * (dpr || 1)), y - s.height / (2 * (dpr || 1)), s.width / (dpr || 1), s.height / (dpr || 1));
   }
@@ -333,7 +384,8 @@
     tam = tam || 64;
     const c = document.createElement('canvas'); c.width = c.height = tam; const ctx = c.getContext('2d'); ctx.translate(tam / 2, tam / 2);
     if (tipo === 'cor') formaJoia(ctx, cor, tam * 0.36);
-    else if (tipo === 'estrela') formaEstrelaCadente(ctx, tam * 0.4);
+    else if (tipo === 'estrela') formaBicho(ctx, tam * 0.36, 1);
+    else if (tipo === 'tesouro') formaTesouro(ctx, tam * 0.4);
     else if (tipo === 'nuvem') {
       ctx.fillStyle = '#e4dcff'; ctx.shadowColor = '#bfb3ff'; ctx.shadowBlur = tam * 0.12; ctx.beginPath();
       [[-0.22, 0.08, 0.17], [0.02, -0.08, 0.22], [0.22, 0.06, 0.18], [0, 0.14, 0.16]].forEach(([x, y, r]) => { ctx.moveTo(x * tam + r * tam, y * tam); ctx.arc(x * tam, y * tam, r * tam, 0, TAU); });
@@ -351,5 +403,5 @@
     return c.toDataURL();
   }
 
-  CC.arte = { JOIAS, NOMES_COR, desenharPeca, nuvem, gelo, bloco, obstaculo, aura, faisca, icone, formaJoia, formaPrisma, limparCache: () => cache.clear() };
+  CC.arte = { JOIAS, NOMES_COR, desenharPeca, nuvem, gelo, bloco, obstaculo, formaTesouro, formaBicho, aura, faisca, icone, formaJoia, formaPrisma, limparCache: () => cache.clear() };
 })(globalThis.CC = globalThis.CC || {});

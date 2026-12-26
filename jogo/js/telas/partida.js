@@ -1,7 +1,7 @@
 /* Tela da partida: placar no alto, tabuleiro no meio e reforços embaixo.
-   Regras justas daqui: perder não custa nada, os reforços só são gastos quando você vence a fase
-   (perder, recomeçar ou sair devolve os que foram usados) e, depois de 3 derrotas seguidas,
-   o jogo oferece 5 movimentos extras de graça para continuar. */
+   Vidas: quando os movimentos acabam, gastar 1 vida dá +10 movimentos e a partida continua; sem vidas
+   ou desistindo, a fase recomeça. Os reforços só são gastos quando você vence (perder, recomeçar ou sair
+   devolve os usados) e, depois de 3 derrotas seguidas, o jogo oferece 5 movimentos extras de graça. */
 (function (CC) {
   'use strict';
   const U = CC.ui, I = U.ICONES, T = () => CC.telas;
@@ -13,7 +13,7 @@
       CC.ceu.mudarTema(CC.capitulos[this.fase.capitulo].ceu);
       el.innerHTML = `<div class="partida">
         <header class="hud">
-          <button class="bt-ic" id="pausa" aria-label="Pausa">${I.pausa}</button>
+          <div class="hud-esq"><button class="bt-ic" id="pausa" aria-label="Pausa">${I.pausa}</button><button class="vida-hud" id="vidahud" aria-label="Vidas">${I.vida}<b></b></button></div>
           <div class="hud-meio"><small>${CC.capitulos[this.fase.capitulo].nome}</small><b>Fase ${this.n}</b></div>
           <div class="movs" id="movs"><b>0</b><small>movimentos</small></div>
         </header>
@@ -24,6 +24,7 @@
           ${['martelo', 'troca', 'embaralhar'].map((k) => `<button class="ref" data-ref="${k}"><span class="ref-ic">${I[k]}</span><span class="ref-nome">${{ martelo: 'Martelo', troca: 'Troca livre', embaralhar: 'Embaralhar' }[k]}</span><b class="qtd"></b></button>`).join('')}
         </footer></div>`;
       U.$('#pausa', el).onclick = () => { CC.som.tocar('botao'); this.pausa(); };
+      U.$('#vidahud', el).onclick = () => { CC.som.tocar('botao'); T().semVidas(true); };
       U.$$('.ref', el).forEach((b) => (b.onclick = () => this.reforco(b.dataset.ref)));
       U.$('#objs', el).onclick = () => { CC.som.tocar('botao'); this.mostrarObjetivo(); };
       this.iniciar();
@@ -65,6 +66,7 @@
     },
     hud() {
       const m = this.m, el = this.el;
+      U.$('#vidahud b', el).textContent = CC.jogador.vidas();
       const mv = U.$('#movs', el), b = U.$('b', mv), antes = +b.textContent;
       b.textContent = m.mov; mv.classList.toggle('poucos', m.mov <= 5);
       if (antes !== m.mov) { mv.classList.remove('pulsa'); void mv.offsetWidth; mv.classList.add('pulsa'); }
@@ -127,11 +129,12 @@
         v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Chuva de estrelas!', '#bfe8ff', true);
         const passos = this.m.bonusFinal(); await v.animar(passos); this.hud();
       }
-      const est = this.m.estrelas(), presente = CC.jogador.vitoria(this.n, est, this.m.pontos), ultima = this.n === CC.fases.length;
+      const nova = !CC.jogador.fase(this.n), est = this.m.estrelas(), presente = CC.jogador.vitoria(this.n, est, this.m.pontos), ultima = this.n === CC.fases.length;
       const recorde = CC.jogador.fase(this.n).pontos;
       const p = U.folha(`<div class="resultado"><h2>${ultima ? 'Você acendeu o céu inteiro!' : 'Fase concluída!'}</h2>
         <div class="ests gigantes">${U.estrelasHTML(0)}</div>
         <p class="pontos-final"><b>${fmt(this.m.pontos)}</b> pontos${recorde > this.m.pontos ? ` <small>recorde ${fmt(recorde)}</small>` : ''}</p>
+        ${nova ? `<p class="presente-aviso vida-ganha">${I.vida} +1 vida (agora você tem ${CC.jogador.vidas()})</p>` : ''}
         ${presente ? `<p class="presente-aviso">${I.presente} Presente: +1 martelo, +1 troca livre e +1 embaralhar</p>` : ''}
         <div class="dupla"><button class="bt claro" id="mapa">Mapa</button>${ultima ? '' : '<button class="bt" id="prox">Próxima fase</button>'}</div></div>`, { fechar: false, classe: 'vitoria' });
       U.$$('.est', p).forEach((s, i) => { if (i < est) setTimeout(() => { s.classList.add('on', 'surge'); CC.som.tocar('estrelaGanha', i); }, 350 + i * 380); });
@@ -139,21 +142,41 @@
       U.$('#mapa', p).onclick = () => { CC.som.tocar('botao'); U.fecharFolha(); U.mostrar('mapa'); };
       if (!ultima) U.$('#prox', p).onclick = () => { CC.som.tocar('botao'); U.fecharFolha(); CC.telas.preFase(this.n + 1); };
     },
+    /* Acabaram os movimentos: gastar 1 vida dá +10 e a partida continua; sem vidas (ou desistindo), a fase acaba. */
     derrota() {
-      const usou = Object.values(this.usados).some(Boolean), seguidas = CC.jogador.derrota(this.n); this.devolverReforcos(); this.hud();
-      const vidas = CC.jogador.perderVida();
+      const J = CC.jogador, vidas = J.vidas(), V = CC.config.vidaMovimentos;
       CC.som.tocar('derrota');
-      const falta = this.m.objetivos.filter((o) => this.m.progresso(o) < o.n)
+      if (!vidas) { this.perdeu(true); return; }
+      const p = U.folha(`<div class="resultado"><h2>Acabaram os movimentos</h2><ul class="objs">${this.faltaHTML()}</ul>
+        <div class="continuar"><div class="coracao-grande">${I.vida}<b>${vidas}</b></div>
+        <p>Gaste 1 vida e ganhe <b>+${V} movimentos</b> para continuar daqui.</p>
+        <button class="bt grande" id="continuar">Continuar com +${V}</button></div>
+        <button class="bt claro" id="desistir">Desistir</button></div>`, { fechar: false });
+      U.$('#continuar', p).onclick = () => {
+        J.perderVida(); CC.som.tocar('ajuda'); U.fecharFolha();
+        this.m.mov += V; this.fim = false; this.hud();
+        const vv = U.$('#vidahud', this.el); vv.classList.remove('pulsa'); void vv.offsetWidth; vv.classList.add('pulsa');
+        this.vista.texto(this.vista.ox + this.vista.L * this.m.W / 2, this.vista.oy + this.vista.L * this.m.H * 0.4, `+${V} movimentos`, '#bfe8ff', true);
+      };
+      U.$('#desistir', p).onclick = () => { CC.som.tocar('botao'); U.fecharFolha(); this.perdeu(false); };
+    },
+    faltaHTML() {
+      return this.m.objetivos.filter((o) => this.m.progresso(o) < o.n)
         .map((o) => `<li><img src="${T().iconeObjetivo(o)}" alt=""><span>faltou ${o.tipo === 'pontos' ? fmt(o.n - this.m.pontos) + ' pontos' : o.n - this.m.progresso(o)}</span></li>`).join('');
+    },
+    /* A fase acabou sem cumprir o objetivo: recomeça do zero (os reforços usados voltam). */
+    perdeu(semVidas) {
+      const usou = Object.values(this.usados).some(Boolean), seguidas = CC.jogador.derrota(this.n); this.devolverReforcos(); this.hud();
       const ajuda = seguidas >= CC.config.ajudaDepoisDe && !this.ajudaUsada;
-      const p = U.folha(`<div class="resultado"><h2>Acabaram os movimentos</h2><ul class="objs">${falta}</ul>
+      const p = U.folha(`<div class="resultado"><h2>${semVidas ? 'Acabaram as vidas' : 'Fase perdida'}</h2><ul class="objs">${this.faltaHTML()}</ul>
         ${ajuda ? `<div class="ajuda"><p>Esta fase está difícil. Quer continuar daqui com mais ${CC.config.ajudaMovimentos} movimentos, de graça?</p><button class="bt" id="ajuda">Continuar com +${CC.config.ajudaMovimentos}</button></div>` : ''}
-        <p class="nota vida-perdida">${U.ICONES.vida} ${vidas ? `Você perdeu uma vida e ficou com ${vidas}` : 'Você perdeu a última vida'}${usou ? '. Os reforços usados voltaram' : ''}.</p>
-        <div class="dupla"><button class="bt claro" id="mapa">Mapa</button><button class="bt ${ajuda ? 'claro' : ''}" id="denovo">Tentar de novo</button></div></div>`, { fechar: false });
+        <p class="nota" id="prox-vida">${semVidas ? 'Você ganha 1 vida a cada fase nova vencida, e elas voltam com o tempo.' : ''}</p>
+        ${usou ? '<p class="nota">Os reforços usados voltaram.</p>' : ''}
+        <div class="dupla"><button class="bt claro" id="mapa">Mapa</button><button class="bt ${ajuda ? 'claro' : ''}" id="denovo">Recomeçar</button></div></div>`, { fechar: false });
       U.$('#mapa', p).onclick = () => { CC.som.tocar('botao'); U.fecharFolha(); U.mostrar('mapa'); };
-      U.$('#denovo', p).onclick = () => { CC.som.tocar('botao'); U.fecharFolha(); if (!CC.jogador.vidas()) { U.mostrar('mapa'); T().semVidas(); return; } this.iniciar(); };
+      U.$('#denovo', p).onclick = () => { CC.som.tocar('botao'); U.fecharFolha(); this.iniciar(); };
       if (ajuda) U.$('#ajuda', p).onclick = () => {
-        CC.som.tocar('ajuda'); U.fecharFolha(); CC.jogador.ganharVida(1);   // continuar a mesma partida devolve a vida this.ajudaUsada = true; this.m.mov += CC.config.ajudaMovimentos; this.fim = false; this.hud();
+        CC.som.tocar('ajuda'); U.fecharFolha(); this.ajudaUsada = true; this.m.mov += CC.config.ajudaMovimentos; this.fim = false; this.hud();
         this.vista.texto(this.vista.ox + this.vista.L * this.m.W / 2, this.vista.oy + this.vista.L * this.m.H * 0.4, `+${CC.config.ajudaMovimentos} movimentos`, '#bfe8ff', true);
       };
     },

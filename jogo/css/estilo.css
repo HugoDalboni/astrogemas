@@ -174,3 +174,11 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 800; margin: 0; letter-spa
 .coracao svg { width: 22px; height: 22px; } .vida-perdida svg { width: 16px; height: 16px; vertical-align: -3px; }
 .coracao-grande { position: relative; width: 96px; height: 96px; margin: 0 auto 4px; } .coracao-grande svg { width: 96px; height: 96px; }
 .coracao-grande b { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 6px; font-family: var(--titulo); font-size: 34px; color: #fff; }
+.hud-esq { display: flex; align-items: center; gap: 8px; }
+.vida-hud { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px 6px 8px; border-radius: 999px; background: var(--vidro); border: 1.5px solid var(--borda); color: var(--texto); font-family: var(--titulo); font-size: 18px; cursor: pointer; }
+.vida-hud svg { width: 22px; height: 22px; fill: #ff5f8f; filter: drop-shadow(0 0 6px rgba(255, 95, 143, .7)); }
+.vida-hud.pulsa { animation: pulsa .5s; }
+.continuar { margin: 10px 0 12px; padding: 12px; border-radius: 20px; background: rgba(255, 95, 143, .12); border: 1px solid rgba(255, 140, 180, .35); }
+.continuar .coracao-grande { width: 72px; height: 72px; } .continuar .coracao-grande svg { width: 72px; height: 72px; } .continuar .coracao-grande b { font-size: 26px; }
+.continuar p { margin: 4px 0 10px; }
+.vida-ganha svg { fill: #ff5f8f; }

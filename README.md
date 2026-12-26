@@ -3,7 +3,7 @@
 Jogo de combinar joias (estilo "três em linha") para Android, original, 100% offline e feito em HTML/JS. Troque joias vizinhas para formar linhas de 3 ou mais, crie joias especiais e cumpra os objetivos de cada fase. São 30 fases em 3 capítulos (Aurora, Nebulosa e Via Láctea).
 
 ## Jogo justo (as regras que guiam o projeto)
-- **Vidas sem compras.** 5 vidas; só perde quando os movimentos acabam, e cada uma volta sozinha em 30 minutos.
+- **Vidas sem compras.** Acabaram os movimentos? Gaste 1 vida para ganhar +10 e continuar, ou desista. Ganha 1 vida por fase nova vencida e elas voltam com o tempo.
 - **Nenhum obstáculo volta.** Gelo, nuvem e cristal bruto só diminuem; não existe peça que se regenera ou se espalha.
 - **Sorteio honesto.** As peças novas caem por sorteio uniforme; não há ajuste escondido de dificuldade. Se o tabuleiro ficar sem jogada, ele é embaralhado de graça.
 - **Ajuda do céu.** Depois de 3 derrotas seguidas na mesma fase, o jogo oferece continuar com +5 movimentos, de graça.
@@ -22,7 +22,9 @@ Trocar dois especiais entre si faz uma combinação maior (raio + raio = cruz, r
 
 Tocar numa joia especial também faz ela estourar na hora, gastando um movimento. Arrastar uma especial para qualquer lado faz ela estourar na casa de destino, mesmo sem formar trio.
 
-Vidas: 5 vidas; perde uma só quando os movimentos acabam (sair ou recomeçar não gasta). Cada vida volta sozinha em 30 minutos, e as vidas enchem a cada 5 fases novas concluídas. Não há compra de vidas. Toda fase tem um objetivo concreto (juntar joias, estourar especiais, limpar nuvens, gelo ou cristal, ou trazer estrelas cadentes), mostrado num quadro no começo da fase.
+Vidas: começa com 5. Quando os movimentos acabam sem cumprir o objetivo, dá para gastar 1 vida e ganhar +10 movimentos na mesma partida, ou desistir; sem vidas, a fase recomeça. Ganha 1 vida a cada fase nova vencida (dá para juntar mais de 5); abaixo de 5, uma volta sozinha a cada 30 minutos, e as vidas enchem a cada 5 fases novas. Não há compra de vidas.
+
+Objetivos variados: juntar joias de uma cor, estourar especiais, limpar nuvens, quebrar gelo e cristal bruto, achar tesouros escondidos sob nuvens e cristais (t, T, k no mapa) e levar bichinhos até o rodapé, alguns presos no gelo (p, P no mapa). Toda fase tem um objetivo concreto (juntar joias, estourar especiais, limpar nuvens, gelo ou cristal, ou trazer estrelas cadentes), mostrado num quadro no começo da fase.
 
 Objetivos de fase: pontos, juntar joias de uma cor, limpar nuvens, quebrar gelo, quebrar cristal bruto e trazer estrelas cadentes até embaixo.
 

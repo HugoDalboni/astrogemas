@@ -17,7 +17,7 @@
       this.sprites = new Map(); this.ids = []; this.anims = []; this.parts = []; this.textos = []; this.efeitos = [];
       this.tremor = 0; this.sel = null; this.dica = null; this.travado = false; this.modo = null; this.vivo = true; this.flash = 0;
       this.ultimoToque = performance.now();
-      this.camadas = motor.g.map((l) => l.map((x) => (x ? { nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco } : null)));
+      this.camadas = motor.g.map((l) => l.map((x) => (x ? { nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco, tesouro: x.tesouro } : null)));
       this.sincronizar(); this.medir(); this.ligarToques();
       this.aoRedimensionar = () => this.medir(); addEventListener('resize', this.aoRedimensionar);
       requestAnimationFrame((t) => this.quadro(t));
@@ -62,7 +62,7 @@
         return pc.id;
       }));
       for (const id of [...this.sprites.keys()]) if (!vistos.has(id)) this.sprites.delete(id);
-      this.camadas = this.m.g.map((l) => l.map((x) => (x ? { nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco } : null)));
+      this.camadas = this.m.g.map((l) => l.map((x) => (x ? { nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco, tesouro: x.tesouro } : null)));
     }
 
     /* ---------- animação ---------- */
@@ -126,30 +126,48 @@
       if (sons.has('martelo')) { CC.som.tocar('martelo'); this.tremer(7); }
       if (p.removidas.length) CC.som.tocar('estouro', p.cascata);
       if (p.efeitos.length) await espera(60);
-      const soma = [0, 0, 0], tipos = new Set(), puxadas = new Map();
+      /* tempo até cada casa ser atingida: o raio varre a linha, a onda se espalha, o cometa chega voando */
+      const atraso = (r, c) => {
+        let t = Infinity;
+        for (const e of p.efeitos) {
+          if (e.tipo === 'raio') { if (e.dir === 'h' && r === e.r) t = Math.min(t, Math.abs(c - e.c) * 55); if (e.dir === 'v' && c === e.c) t = Math.min(t, Math.abs(r - e.r) * 55); }
+          else if (e.tipo === 'onda') { const d = Math.abs(r - e.r) + Math.abs(c - e.c); if (d <= e.raio) t = Math.min(t, d * 130); }
+          else if (e.tipo === 'cometa') { if (r === e.para[0] && c === e.para[1]) t = Math.min(t, 480); else if (Math.abs(r - e.de[0]) + Math.abs(c - e.de[1]) === 1) t = Math.min(t, 60); }
+          else if (e.tipo === 'supernova') t = Math.min(t, Math.hypot(r - e.r, c - e.c) * 70);
+        }
+        return t === Infinity ? 0 : t;
+      };
+      const soma = [0, 0, 0], puxadas = new Map();
       for (const e of p.efeitos) if (e.tipo === 'prisma') for (const [r, c] of e.alvos) puxadas.set(r * 64 + c, [e.r, e.c]);
       const sumir = p.removidas.map((rm) => {
         const s = this.sprites.get(rm.id); if (this.ids[rm.r] && this.ids[rm.r][rm.c] === rm.id) this.ids[rm.r][rm.c] = null;
         soma[0] += rm.c; soma[1] += rm.r; soma[2]++;
         if (!s) return null;
-        const cor = rm.cor >= 0 ? A.JOIAS[rm.cor].base : '#ffffff';
-        this.particulas(this.px(rm.c), this.py(rm.r), cor, rm.esp ? 14 : 8, this.L * 4);
-        const x0 = s.es, buraco = puxadas.get(rm.r * 64 + rm.c);
+        const cor = rm.cor >= 0 ? A.JOIAS[rm.cor].base : '#ffffff', buraco = puxadas.get(rm.r * 64 + rm.c), dt = buraco ? 0 : atraso(rm.r, rm.c);
+        return espera(dt).then(() => {
+        this.particulas(this.px(rm.c), this.py(rm.r), cor, rm.esp ? 18 : dt ? 12 : 8, this.L * (dt ? 5 : 4));
+        const x0 = s.es;
         if (buraco) {   // a joia é sugada em espiral para o buraco negro
           const sx = s.x, sy = s.y;
           return this.tween(520, (q) => { const k = q * q; s.x = sx + (buraco[1] - sx) * k; s.y = sy + (buraco[0] - sy) * k; s.rot = q * 6; s.es = x0 * (1 - k * 0.85); s.al = 1 - Math.max(0, q - 0.7) * 3.3; }, (q) => q).then(() => this.sprites.delete(rm.id));
         }
+        if (dt) return this.tween(300, (q) => { s.es = x0 * (q < 0.25 ? 1 + q * 1.2 : 1.3 * (1 - (q - 0.25) / 0.75)); s.rot = q * 2.5; s.al = 1 - Math.max(0, q - 0.4) * 1.6; }).then(() => this.sprites.delete(rm.id));
         return this.tween(200, (q) => { s.es = x0 * (q < 0.3 ? 1 + q * 0.8 : (1.24 * (1 - (q - 0.3) / 0.7))); s.al = 1 - Math.max(0, q - 0.5) * 2; }).then(() => this.sprites.delete(rm.id));
+        });
       });
-      for (const c of p.camadas) {
-        this.camadas[c.r][c.c] = { nuvem: c.nuvem, gelo: c.gelo, bloco: c.bloco }; tipos.add(c.tipo);
+      const camadasProm = p.camadas.map((c) => espera(atraso(c.r, c.c)).then(() => {
+        this.camadas[c.r][c.c] = { nuvem: c.nuvem, gelo: c.gelo, bloco: c.bloco, tesouro: c.tesouro }; CC.som.tocar(c.tipo);
         const x = this.px(c.c), y = this.py(c.r);
         if (c.tipo === 'gelo') this.particulas(x, y, '#dff6ff', 10, this.L * 3.5, 'caco');
         else if (c.tipo === 'bloco') this.particulas(x, y, '#a99ff0', 12, this.L * 3.5, 'caco');
         else this.particulas(x, y, c.nuvem ? '#ffc4ee' : '#d6ceff', 8, this.L * 1.6, 'ponto');
-      }
-      for (const t of tipos) CC.som.tocar(t);
-      await Promise.all(sumir);
+        if (c.achou) {   // tesouro achado: o baú pula para fora e brilha
+          this.efeitos.push({ tipo: 'tesouro', r: c.r, c: c.c, vida: 1 });
+          this.particulas(x, y, '#ffd35a', 24, this.L * 5, 'faisca'); this.texto(x, y - this.L * 0.4, 'Tesouro!', '#ffe58a');
+          CC.som.tocar('estrela'); CC.som.vibrar(25);
+        }
+      }));
+      await Promise.all(sumir.concat(camadasProm));
       if (soma[2] && p.pontos) this.texto(this.px(soma[0] / soma[2]), this.py(soma[1] / soma[2]), '+' + p.pontos, '#ffe58a');
       if (p.cascata >= 2) {
         const tx = TEXTOS_COMBO[Math.min(TEXTOS_COMBO.length - 1, p.cascata)];
@@ -286,6 +304,7 @@
         A.desenharPeca(ctx, s.pc, 0, 0, tam, t + id * 0.37, es, al);
         ctx.restore();
       }
+      for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) { const k = this.camadas[r][c]; if (k && k.tesouro) A.obstaculo(ctx, 'tesouro', this.px(c), this.py(r), L, 1, this.dpr); }
       for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) { const k = this.camadas[r][c]; if (k && k.gelo) A.obstaculo(ctx, 'gelo', this.px(c), this.py(r), L, k.gelo, this.dpr); }
       if (!this.travado && Math.random() < dt * 1.5 && this.sprites.size) {   // brilho de vez em quando numa joia
         const lista = [...this.sprites.values()], s = lista[Math.floor(Math.random() * lista.length)];
@@ -299,20 +318,31 @@
     desenharEfeitos(ctx, dt) {
       const L = this.L;
       for (const e of this.efeitos) {
-        e.vida -= dt * (e.tipo === 'prisma' ? 1.4 : e.tipo === 'supernova' ? 1.2 : 3.2);
+        e.vida -= dt * ({ prisma: 1.4, supernova: 1.0, raio: 1.4, onda: 2.0, cometa: 1.8, tesouro: 1.1, martelo: 2.6 }[e.tipo] || 3.2);
         const v = Math.max(0, e.vida);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        if (e.tipo === 'raio') {
-          const larg = L * 0.7 * v;
-          const g = e.dir === 'h' ? ctx.createLinearGradient(0, this.py(e.r) - larg, 0, this.py(e.r) + larg) : ctx.createLinearGradient(this.px(e.c) - larg, 0, this.px(e.c) + larg, 0);
-          g.addColorStop(0, 'rgba(120,200,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${v})`); g.addColorStop(1, 'rgba(120,200,255,0)');
+        if (e.tipo === 'raio') {   // o raio sai da joia e varre a linha nos dois sentidos
+          const q = 1 - v, alc = Math.min(1, q / 0.55), larg = L * (0.32 + 0.4 * Math.sin(Math.min(1, q * 1.6) * Math.PI / 2)) * Math.min(1, v * 2.2);
+          const x0 = this.px(e.c), y0 = this.py(e.r), max = L * (e.dir === 'h' ? this.m.W : this.m.H);
+          const g = e.dir === 'h' ? ctx.createLinearGradient(0, y0 - larg, 0, y0 + larg) : ctx.createLinearGradient(x0 - larg, 0, x0 + larg, 0);
+          g.addColorStop(0, 'rgba(120,200,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${Math.min(1, v * 1.6)})`); g.addColorStop(1, 'rgba(120,200,255,0)');
           ctx.fillStyle = g;
-          if (e.dir === 'h') ctx.fillRect(this.ox - L * 0.3, this.py(e.r) - larg, L * this.m.W + L * 0.6, larg * 2);
-          else ctx.fillRect(this.px(e.c) - larg, this.oy - L * 0.3, larg * 2, L * this.m.H + L * 0.6);
-        } else if (e.tipo === 'onda') {
-          const raio = (1 - v) * L * (e.raio + 0.8);
-          ctx.strokeStyle = `rgba(255,230,180,${v})`; ctx.lineWidth = L * 0.35 * v; ctx.shadowColor = '#ffd27a'; ctx.shadowBlur = L * 0.6;
-          ctx.beginPath(); ctx.arc(this.px(e.c), this.py(e.r), raio, 0, TAU); ctx.stroke();
+          if (e.dir === 'h') ctx.fillRect(x0 - alc * max, y0 - larg, alc * max * 2, larg * 2); else ctx.fillRect(x0 - larg, y0 - alc * max, larg * 2, alc * max * 2);
+          if (alc < 1) {   // pontas brilhantes
+            ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#9fdcff'; ctx.shadowBlur = L * 0.8;
+            for (const k of [-1, 1]) { const hx = e.dir === 'h' ? x0 + k * alc * max : x0, hy = e.dir === 'h' ? y0 : y0 + k * alc * max; ctx.beginPath(); ctx.arc(hx, hy, L * 0.22, 0, TAU); ctx.fill(); }
+          }
+        } else if (e.tipo === 'onda') {   // duas ondas de luz se espalhando
+          const q = 1 - v, x0 = this.px(e.c), y0 = this.py(e.r), rr = L * (e.raio + 1) * Math.min(1, q * 2) + 1;
+          const brilho = ctx.createRadialGradient(x0, y0, 0, x0, y0, rr);
+          brilho.addColorStop(0, `rgba(255,240,200,${0.55 * v})`); brilho.addColorStop(1, 'rgba(255,180,90,0)');
+          ctx.fillStyle = brilho; ctx.beginPath(); ctx.arc(x0, y0, rr, 0, TAU); ctx.fill();
+          ctx.shadowColor = '#ffd27a'; ctx.shadowBlur = L * 0.6;
+          for (const atr of [0, 0.22]) {
+            const k = Math.max(0, (q - atr) / (1 - atr)); if (k <= 0) continue;
+            ctx.strokeStyle = `rgba(255,${atr ? 190 : 235},${atr ? 120 : 190},${1 - k})`; ctx.lineWidth = L * 0.32 * (1 - k) + 1;
+            ctx.beginPath(); ctx.arc(x0, y0, k * L * (e.raio + 0.8), 0, TAU); ctx.stroke();
+          }
         } else if (e.tipo === 'cometa') {
           const q = Math.min(1, 1 - v), x0 = this.px(e.de[1]), y0 = this.py(e.de[0]), x1 = this.px(e.para[1]), y1 = this.py(e.para[0]);
           const mx = (x0 + x1) / 2 + (y1 - y0) * 0.3, my = (y0 + y1) / 2 - (x1 - x0) * 0.3;
@@ -320,6 +350,11 @@
           ctx.strokeStyle = `rgba(255,255,255,${0.6 * v + 0.2})`; ctx.lineWidth = L * 0.12; ctx.lineCap = 'round';
           ctx.beginPath(); for (let k = Math.max(0, q - 0.35); k <= q; k += 0.03) { const [x, y] = pt(k); k === Math.max(0, q - 0.35) ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
           const [hx, hy] = pt(q); ctx.fillStyle = '#fff'; ctx.shadowColor = '#bfe8ff'; ctx.shadowBlur = L * 0.6; ctx.beginPath(); ctx.arc(hx, hy, L * 0.16, 0, TAU); ctx.fill();
+        } else if (e.tipo === 'tesouro') {   // baú que pula e brilha
+          const q = 1 - v, x0 = this.px(e.c), y0 = this.py(e.r) - Math.sin(Math.min(1, q * 1.4) * Math.PI / 2) * L * 0.9;
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, v * 3);
+          ctx.translate(x0, y0); ctx.scale(1 + Math.sin(q * Math.PI) * 0.5, 1 + Math.sin(q * Math.PI) * 0.5); ctx.rotate(Math.sin(q * 12) * 0.12);
+          A.formaTesouro(ctx, L * 0.42);
         } else if (e.tipo === 'prisma') {   // buraco negro: redemoinho escuro que puxa as joias
           const x0 = this.px(e.c), y0 = this.py(e.r), q = 1 - v, raio = L * (1.2 + Math.sin(q * Math.PI) * 2.2);
           ctx.globalCompositeOperation = 'source-over';

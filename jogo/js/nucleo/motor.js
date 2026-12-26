@@ -17,19 +17,23 @@
     um(lista) { return lista[this.int(lista.length)]; }
   }
 
-  const PONTOS = { peca: 10, camada: 20, estrela: 500, criar: { lh: 60, lv: 60, cometa: 40, bomba: 80, prisma: 120 }, sobra: 150 };
+  const PONTOS = { peca: 10, camada: 20, estrela: 500, tesouro: 300, criar: { lh: 60, lv: 60, cometa: 40, bomba: 80, prisma: 120 }, sobra: 150 };
   const VIZ = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const chave = (r, c) => r * 64 + c;
 
   /* Legenda do mapa de cada fase (uma letra por casa):
      ' ' sem casa · '.' casa normal · n/N nuvem com 1/2 camadas (some quando a peça em cima estoura)
      g/G gelo com 1/2 camadas (prende a peça; quebra quando ela entra numa combinação ou é atingida)
-     b/B/X cristal bruto com 1/2/3 camadas (ocupa a casa; quebra com combinação ao lado ou explosão) */
+     b/B/X cristal bruto com 1/2/3 camadas (ocupa a casa; quebra com combinação ao lado ou explosão)
+     t/T tesouro escondido sob nuvem de 1/2 camadas · k tesouro dentro de cristal de 2 camadas (sai quando a casa fica limpa)
+     p/P bichinho preso no gelo de 1/2 camadas (combinação ao lado ou explosão quebra o gelo; depois ele desce até o rodapé) */
   function lerCasa(ch) {
     if (ch === ' ') return null;
-    const c = { peca: null, nuvem: 0, gelo: 0, bloco: 0 };
+    const c = { peca: null, nuvem: 0, gelo: 0, bloco: 0, tesouro: 0, preso: false };
     if (ch === 'n') c.nuvem = 1; else if (ch === 'N') c.nuvem = 2;
     else if (ch === 'g') c.gelo = 1; else if (ch === 'G') c.gelo = 2;
+    else if (ch === 't') { c.nuvem = 1; c.tesouro = 1; } else if (ch === 'T') { c.nuvem = 2; c.tesouro = 1; } else if (ch === 'k') { c.bloco = 2; c.tesouro = 1; }
+    else if (ch === 'p') { c.gelo = 1; c.preso = true; } else if (ch === 'P') { c.gelo = 2; c.preso = true; }
     else if (ch === 'b') c.bloco = 1; else if (ch === 'B') c.bloco = 2; else if (ch === 'X') c.bloco = 3;
     return c;
   }
@@ -46,6 +50,8 @@
       this.objetivos = fase.objetivos.map((o) => Object.assign({}, o, { feito: 0 }));
       for (const o of this.objetivos) {
         if (o.tipo === 'nuvem' || o.tipo === 'gelo' || o.tipo === 'bloco') o.n = this.somaCamadas(o.tipo);
+        if (o.tipo === 'tesouro') o.n = this.somaCamadas('tesouro');
+        if (o.tipo === 'estrela') { let presos = 0; this.cada((x) => { if (x.preso) presos++; }); o.presos = presos; if (!o.n) o.n = presos; }
       }
       this.preencherInicio();
     }
@@ -75,7 +81,7 @@
 
     preencherInicio() {
       for (let tent = 0; tent < 50; tent++) {
-        this.cada((x, r, c) => { x.peca = x.bloco ? null : this.novaPeca(this.corSegura(r, c)); });
+        this.cada((x, r, c) => { x.peca = x.bloco ? null : x.preso ? this.novaPeca(-1, null, 'estrela') : this.novaPeca(this.corSegura(r, c)); });
         if (this.temJogada()) break;
       }
       const e = this.objetivo('estrela');
@@ -150,7 +156,13 @@
     novoPasso(tipo, cascata) { return { tipo, removidas: [], efeitos: [], criadas: [], camadas: [], convertidas: [], coletadas: [], pontos: 0, cascata: cascata || 0, golpeadas: new Set(), fila: [] }; }
     ganhar(p, n) { this.pontos += n; p.pontos += n; }
     marcarCamada(p, r, c, x, tipo) {
-      p.camadas.push({ r, c, nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco, tipo });
+      let achou = false;
+      if (x.tesouro && !x.nuvem && !x.bloco) {   // a casa ficou limpa: o tesouro escondido aparece
+        x.tesouro = 0; achou = true;
+        const t = this.objetivo('tesouro'); if (t) t.feito++;
+        this.ganhar(p, PONTOS.tesouro);
+      }
+      p.camadas.push({ r, c, nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco, tesouro: x.tesouro, achou, tipo });
       const o = this.objetivo(tipo); if (o) o.feito++;
       this.ganhar(p, PONTOS.camada);
     }
@@ -180,7 +192,7 @@
       const cats = [[], [], [], []], oc = this.objetivo('cor');
       this.cada((x, r, c) => {
         if ((r === r0 && c === c0) || p.golpeadas.has(chave(r, c))) return;
-        if (x.bloco || x.gelo) cats[0].push([r, c]);
+        if (x.bloco || x.gelo || x.tesouro) cats[0].push([r, c]);
         else if (x.nuvem && x.peca && x.peca.tipo === 'joia') cats[1].push([r, c]);
         else if (oc && x.peca && x.peca.cor === oc.cor) cats[2].push([r, c]);
         else if (x.peca && x.peca.tipo === 'joia') cats[3].push([r, c]);
@@ -259,7 +271,7 @@
       const vizinhos = new Set();
       for (const gr of grupos) for (const [r, c] of gr.cels) {
         this.atingir(p, r, c);
-        VIZ.forEach(([dr, dc]) => { const x = this.casa(r + dr, c + dc); if (x && x.bloco) vizinhos.add(chave(r + dr, c + dc)); });
+        VIZ.forEach(([dr, dc]) => { const x = this.casa(r + dr, c + dc); if (x && (x.bloco || (x.gelo && x.peca && x.peca.tipo === 'estrela'))) vizinhos.add(chave(r + dr, c + dc)); });
       }
       for (const k of vizinhos) this.atingir(p, Math.floor(k / 64), k % 64);
       this.rodarFila(p);
@@ -312,7 +324,7 @@
     coletar() {
       const p = this.novoPasso('coleta');
       this.cada((x, r, c) => {
-        if (x.peca && x.peca.tipo === 'estrela' && this.eSaida(r, c)) {
+        if (x.peca && x.peca.tipo === 'estrela' && !x.gelo && this.eSaida(r, c)) {
           p.coletadas.push({ id: x.peca.id, r, c }); x.peca = null;
           this.estrelasColetadas++; const o = this.objetivo('estrela'); if (o) o.feito++;
           this.ganhar(p, PONTOS.estrela);
@@ -473,7 +485,7 @@
       const m = Object.create(Motor.prototype);
       Object.assign(m, this);
       m.sorte = new Sorteio(0); m.sorte.s = this.sorte.s;
-      m.g = this.g.map((l) => l.map((x) => (x ? { peca: x.peca ? Object.assign({}, x.peca) : null, nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco } : null)));
+      m.g = this.g.map((l) => l.map((x) => (x ? { peca: x.peca ? Object.assign({}, x.peca) : null, nuvem: x.nuvem, gelo: x.gelo, bloco: x.bloco, tesouro: x.tesouro, preso: x.preso } : null)));
       m.objetivos = this.objetivos.map((o) => Object.assign({}, o));
       return m;
     }
