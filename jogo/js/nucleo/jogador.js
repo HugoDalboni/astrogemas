@@ -38,7 +38,7 @@
        abaixo de vidasMax, uma volta sozinha a cada vidaMinutos. Dá para juntar mais que vidasMax. */
     vidas(agora) {
       const V = this.d.vidas, max = CC.config.vidasMax, passo = CC.config.vidaMinutos * 60000; agora = agora || Date.now();
-      if (V.n >= max) { V.n = max; return max; }
+      if (V.n >= max) { V.desde = 0; return V.n; }   // pode ter mais que o máximo (ganhas vencendo fases)
       if (!V.desde || V.desde > agora) V.desde = agora;
       const ganhas = Math.floor((agora - V.desde) / passo);
       if (ganhas > 0) { V.n = Math.min(max, V.n + ganhas); V.desde = V.n >= max ? 0 : V.desde + ganhas * passo; this.salvar(); }

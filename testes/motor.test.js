@@ -145,7 +145,7 @@ test('vidas: perde ao perder, volta com o tempo, presente enche', () => {
   assert.strictEqual(J.vidas(t0 + passo * 5), 5); assert.strictEqual(J.proximaVida(t0 + passo * 5), 0);
   for (let i = 0; i < 7; i++) J.perderVida(t0 + passo * 6);
   assert.strictEqual(J.vidas(t0 + passo * 6), 0);
-  J.vitoria(5, 1, 100); assert.strictEqual(J.vidas(), 5, 'presente enche as vidas');
+  J.vitoria(5, 1, 100); assert.ok(J.vidas() >= 5, 'presente enche as vidas e a vitória dá mais uma');
 });
 
 test('tesouro aparece quando a casa fica limpa e conta no objetivo', () => {
@@ -168,4 +168,25 @@ test('bichinho preso no gelo: combinação ao lado quebra o gelo e ele desce at�
   m.resolver([]);
   let n = 0; for (let k = 0; k < 6 && !m.completo(); k++) { for (let r = 3; r < 6; r++) { const x = m.g[r][2]; if (x.peca && x.peca.tipo !== 'estrela') { const q = m.novoPasso('explosao', 1); m.atingir(q, r, 2); } } m.cair(); m.resolver([]); n++; }
   assert.ok(m.completo(), 'bichinho saiu pelo rodapé');
+});
+
+test('vidas passam de 5 ao vencer fases novas', () => {
+  const J = new CC.Jogador({ carregar: () => null, gravar: () => true });
+  J.vitoria(1, 1, 10); J.vitoria(2, 1, 10); assert.strictEqual(J.vidas(), 7);
+  J.vitoria(2, 2, 20); assert.strictEqual(J.vidas(), 7, 'repetir fase não dá vida');
+});
+
+test('asteroide mira no gelo que prende o bichinho', () => {
+  const m = new Motor(fase(['......', '......', '..p...', '......', '......', '......'], { objetivos: [{ tipo: 'estrela' }] }), 3);
+  const p = m.novoPasso('explosao', 1);
+  for (let i = 0; i < 10; i++) { const a = m.alvoCometa(p, 5, 5); assert.deepStrictEqual(a, [2, 2]); }
+});
+
+test('combinação ao lado quebra o gelo', () => {
+  const m = new Motor(fase(['......', '......', '......', '......', '......', '......']), 8);
+  m.g[2][3].gelo = 1;
+  for (let c = 0; c < 3; c++) m.g[2][c].peca.cor = 0;
+  m.g[2][3].peca.cor = 1; m.g[1][0].peca.cor = 2; m.g[1][1].peca.cor = 3; m.g[1][2].peca.cor = 2; m.g[3][0].peca.cor = 3; m.g[3][1].peca.cor = 2; m.g[3][2].peca.cor = 3;
+  m.explodir(m.acharGrupos().filter((g) => g.cels.some(([r]) => r === 2)), 1);
+  assert.strictEqual(m.g[2][3].gelo, 0);
 });

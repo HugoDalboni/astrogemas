@@ -36,6 +36,7 @@
       const primeira = this.n === 1 && !CC.jogador.fase(1);
       this.vista = new CC.Vista(U.$('#tab', this.el), this.m, {
         aoTrocar: (a, b) => this.trocar(a, b), aoMartelo: (r, c) => this.martelo(r, c), aoTocarEspecial: (r, c) => this.tocarEspecial(r, c),
+        aoBonus: (b) => { const mv = U.$('#movs', this.el); U.$('b', mv).textContent = b.resta; mv.classList.remove('pulsa'); void mv.offsetWidth; mv.classList.add('pulsa'); },
         aoPasso: () => this.hud(), dicaDepois: primeira ? 1200 : CC.config.dicaDepoisDe
       });
       this.montarObjetivos(); this.hud(); this.mostrarObjetivo();
@@ -126,7 +127,7 @@
       v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Fase concluída!', '#ffe58a', true);
       await new Promise((r) => setTimeout(r, 900));
       if (this.m.mov > 0) {
-        v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Chuva de estrelas!', '#bfe8ff', true);
+        v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Movimentos viram especiais!', '#bfe8ff', true);
         const passos = this.m.bonusFinal(); await v.animar(passos); this.hud();
       }
       const nova = !CC.jogador.fase(this.n), est = this.m.estrelas(), presente = CC.jogador.vitoria(this.n, est, this.m.pontos), ultima = this.n === CC.fases.length;

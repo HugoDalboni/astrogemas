@@ -13,18 +13,18 @@ Jogo de combinar joias (estilo "três em linha") para Android, original, 100% of
 ## Como se joga
 | Formação | Especial | O que faz |
 |---|---|---|
-| 4 em linha | Raio | limpa a linha ou a coluna |
-| Quadrado 2x2 | Cometa | voa até um obstáculo ou objetivo |
-| L ou T | Nova | explode tudo em volta (raio 2) |
+| 4 em linha | Estrela cadente | limpa a linha ou a coluna |
+| Quadrado 2x2 | Asteroide | voa até um obstáculo ou objetivo |
+| L ou T | Sol | explode tudo em volta (alcance 2) |
 | 5 em linha | Buraco negro | suga todas as joias de uma cor |
 
-Trocar dois especiais entre si faz uma combinação maior (raio + raio = cruz, raio + nova = cruz larga, nova + nova = explosão grande, cometa + especial = o cometa leva o especial, buraco negro + especial = todas as joias da cor viram aquele especial, buraco negro + buraco negro = limpa o tabuleiro).
+Trocar dois especiais entre si faz uma combinação maior (estrela cadente + estrela cadente = cruz, estrela cadente + sol = cruz larga, sol + sol = explosão grande, asteroide + especial = o asteroide leva o especial, buraco negro + especial = todas as joias da cor viram aquele especial, buraco negro + buraco negro = limpa o tabuleiro).
 
 Tocar numa joia especial também faz ela estourar na hora, gastando um movimento. Arrastar uma especial para qualquer lado faz ela estourar na casa de destino, mesmo sem formar trio.
 
 Vidas: começa com 5. Quando os movimentos acabam sem cumprir o objetivo, dá para gastar 1 vida e ganhar +10 movimentos na mesma partida, ou desistir; sem vidas, a fase recomeça. Ganha 1 vida a cada fase nova vencida (dá para juntar mais de 5); abaixo de 5, uma volta sozinha a cada 30 minutos, e as vidas enchem a cada 5 fases novas. Não há compra de vidas.
 
-Objetivos variados: juntar joias de uma cor, estourar especiais, limpar nuvens, quebrar gelo e cristal bruto, achar tesouros escondidos sob nuvens e cristais (t, T, k no mapa) e levar bichinhos até o rodapé, alguns presos no gelo (p, P no mapa). Toda fase tem um objetivo concreto (juntar joias, estourar especiais, limpar nuvens, gelo ou cristal, ou trazer estrelas cadentes), mostrado num quadro no começo da fase.
+Uma meta por fase, variando de fase para fase. Movimentos que sobram no fim viram especiais que estouram sozinhos. Tipos de meta: juntar joias de uma cor, estourar especiais, limpar nuvens, quebrar gelo e cristal bruto, achar tesouros escondidos sob nuvens e cristais (t, T, k no mapa) e levar bichinhos até o rodapé, alguns presos no gelo (p, P no mapa). Toda fase tem um objetivo concreto (juntar joias, estourar especiais, limpar nuvens, gelo ou cristal, ou trazer estrelas cadentes), mostrado num quadro no começo da fase.
 
 Objetivos de fase: pontos, juntar joias de uma cor, limpar nuvens, quebrar gelo, quebrar cristal bruto e trazer estrelas cadentes até embaixo.
 

@@ -6,7 +6,7 @@
   const ic = (tipo, cor) => { const k = tipo + (cor || 0); if (!icones[k]) icones[k] = A.icone(tipo, cor, 96); return icones[k]; };
 
   const PLURAIS = ['diamantes azuis', 'hexágonos rosa', 'gotas douradas', 'triângulos verdes', 'joias redondas violeta', 'joias quadradas coral'];
-  const NOMES_ESP = { lh: 'Raio', lv: 'Raio', cometa: 'Cometa', bomba: 'Nova', prisma: 'Buraco negro' };
+  const NOMES_ESP = { lh: 'Estrela cadente', lv: 'Estrela cadente', cometa: 'Asteroide', bomba: 'Sol', prisma: 'Buraco negro' };
   function textoObjetivo(o) {
     switch (o.tipo) {
       case 'pontos': return `Faça ${o.n.toLocaleString('pt-BR')} pontos`;
@@ -15,9 +15,8 @@
       case 'nuvem': return 'Limpe todas as nuvens';
       case 'gelo': return 'Quebre todo o gelo';
       case 'bloco': return 'Quebre todo o cristal bruto';
-      case 'estrela': return o.presos && o.presos >= o.n ? `Liberte ${o.n} bichinho${o.n > 1 ? 's' : ''} do gelo e leve até o rodapé`
-        : `Leve ${o.n} bichinho${o.n > 1 ? 's' : ''} até o rodapé${o.presos ? ` (${o.presos} preso${o.presos > 1 ? 's' : ''} no gelo)` : ''}`;
-      case 'tesouro': return `Encontre ${o.n} tesouro${o.n > 1 ? 's' : ''} escondido${o.n > 1 ? 's' : ''}`;
+      case 'estrela': return o.presos ? 'Liberte os bichinhos presos no gelo e leve à liberdade' : 'Leve os bichinhos à liberdade';
+      case 'tesouro': return 'Encontre os tesouros';
     }
     return '';
   }
@@ -30,21 +29,21 @@
     cor: { titulo: 'Juntar cores', texto: 'Estoure as joias da cor pedida. O contador no alto mostra quantas faltam.', icones: [['cor', 0]] },
     especiais: { titulo: 'Joias especiais', especiais: true },
     nuvem: { titulo: 'Nuvens', texto: 'Estoure as joias que estão em cima das nuvens para limpar o céu. A nuvem rosa tem duas camadas.', icones: [['nuvem']] },
-    estrela: { titulo: 'Bichinhos', texto: 'Os bichinhos querem escapar pelo rodapé. Eles não estouram: abra caminho embaixo deles até a última casa da coluna.', icones: [['estrela']] },
-    preso: { titulo: 'Bichinhos presos', texto: 'Alguns bichinhos estão presos no gelo. Faça combinações ao lado ou use especiais para quebrar o gelo, e depois leve cada um até o rodapé.', icones: [['estrela'], ['gelo']] },
+    estrela: { titulo: 'Bichinhos', texto: 'Leve os bichinhos à liberdade: abra caminho embaixo deles até a saída brilhante no fim da coluna. Eles não estouram.', icones: [['estrela']] },
+    preso: { titulo: 'Bichinhos presos', texto: 'Alguns bichinhos estão presos no gelo. Faça combinações ao lado ou use especiais para quebrar o gelo, e depois leve cada um à liberdade.', icones: [['estrela'], ['gelo']] },
     tesouro: { titulo: 'Tesouros escondidos', texto: 'O baú no canto da casa mostra um tesouro escondido embaixo da nuvem ou do cristal. Limpe a casa até o fim para pegar o tesouro.', icones: [['tesouro'], ['nuvem']] },
-    gelo: { titulo: 'Gelo', texto: 'O gelo prende a joia. Use a joia presa numa combinação, ou acerte com um especial, para quebrar.', icones: [['gelo']] },
+    gelo: { titulo: 'Gelo', texto: 'O gelo prende a joia. Qualquer combinação ao lado quebra o gelo, assim como usar a joia presa numa combinação ou acertar com um especial.', icones: [['gelo']] },
     bloco: { titulo: 'Cristal bruto', texto: 'Ele ocupa a casa. Faça combinações ao lado dele ou use especiais. Depois de quebrado, nunca volta.', icones: [['bloco']] }
   };
   function tabelaEspeciais() {
     const linhas = [
-      ['lh', 2, '4 em linha', 'Raio: limpa a linha ou a coluna'],
-      ['cometa', 3, 'Quadrado 2x2', 'Cometa: voa até um obstáculo'],
-      ['bomba', 1, 'Forma de L ou T', 'Nova: explode tudo em volta'],
+      ['lh', 0, '4 em linha', 'Estrela cadente: cruza a linha ou a coluna'],
+      ['cometa', 3, 'Quadrado 2x2', 'Asteroide: cai onde mais ajuda o objetivo'],
+      ['bomba', 2, 'Forma de L ou T', 'Sol: explode tudo em volta'],
       ['prisma', 0, '5 em linha', 'Buraco negro: suga todas as joias de uma cor']
     ];
     return `<ul class="especiais">${linhas.map(([e, c, como, faz]) => `<li><img src="${ic(e, c)}" alt=""><div><b>${como}</b><span>${faz}</span></div></li>`).join('')}</ul>
-      <p class="nota">Toque numa joia especial para estourar na hora, ou arraste para qualquer lado e ela estoura na casa de destino (gasta um movimento). Troque dois especiais entre si para uma combinação ainda maior; dois buracos negros limpam o tabuleiro inteiro.</p>`;
+      <p class="nota">Toque numa joia especial para estourar na hora, ou arraste para qualquer lado e ela estoura na casa de destino (gasta um movimento). Troque dois especiais entre si para uma combinação ainda maior; dois buracos negros limpam o tabuleiro inteiro. Movimentos que sobram no fim viram especiais que estouram sozinhos.</p>`;
   }
   function ensinoHTML(k) {
     const e = ENSINOS[k]; if (!e) return '';
@@ -120,13 +119,30 @@
         preFase(n);
       }));
       const rol = U.$('.rolagem', el), alvo = U.$(`.no[data-n="${atual}"]`, el);
-      requestAnimationFrame(() => { if (alvo) rol.scrollTop = alvo.offsetTop + alvo.closest('.capitulo').offsetTop - rol.clientHeight / 2; });
+      requestAnimationFrame(() => { if (alvo) rol.scrollTop = alvo.offsetTop + alvo.closest('.capitulo').offsetTop - rol.clientHeight / 2; CC.ceu.rolar(rol.scrollTop); });
+      /* nave: fica ao lado da fase atual; quando uma fase nova abre, ela voa da anterior até lá */
+      CC.ceu.modoMapa(true);
+      const posNo = (n) => { const b = U.$(`.no[data-n="${n}"]`, el); return b ? { cap: b.closest('.trilha'), x: b.style.left, y: parseFloat(b.style.top) } : null; };
+      const destino = posNo(atual), antes = J.d.naveEm && J.d.naveEm < atual ? posNo(J.d.naveEm) : null;
+      if (destino) {
+        const nave = document.createElement('div'); nave.className = 'nave'; nave.innerHTML = `<img src="${ic('nave', 0)}" alt=""><i class="chama"></i>`;
+        const por = (p) => { if (nave.parentElement !== p.cap) p.cap.appendChild(nave); nave.style.left = `calc(${p.x} + 44px)`; nave.style.top = (p.y - 30) + 'px'; };
+        if (antes && antes.cap === destino.cap) {
+          por(antes); nave.classList.add('voando');
+          setTimeout(() => { por(destino); CC.som.tocar('estrela'); }, 700);
+          setTimeout(() => nave.classList.remove('voando'), 2000);
+        } else por(destino);
+        if (J.d.naveEm !== atual) { J.d.naveEm = atual; J.salvar(); }
+      }
       const caps = U.$$('.capitulo', el);
+      rol.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('button')) CC.ceu.toque(ev.clientX, ev.clientY); });
       rol.addEventListener('scroll', () => {
+        CC.ceu.rolar(rol.scrollTop);
         const meio = rol.scrollTop + rol.clientHeight / 2;
         const c = caps.find((s) => s.offsetTop <= meio && s.offsetTop + s.offsetHeight > meio); if (c) CC.ceu.mudarTema(c.dataset.ceu);
       }, { passive: true });
     },
+    sair() { CC.ceu.modoMapa(false); },
     voltar() { U.mostrar('inicio'); return true; }
   });
 
@@ -136,7 +152,7 @@
     const p = U.folha(`<div class="pre"><small class="cap">${CC.capitulos[f.capitulo].nome}</small>
       <h2>Fase ${n}${f.dificil ? ' <span class="selo-txt">Difícil</span>' : ''}</h2>
       <div class="ests grandes">${U.estrelasHTML(est)}</div>
-      <ul class="objs">${f.objetivos.map((o) => `<li><img src="${iconeObjetivo(o)}" alt=""><span>${textoObjetivo(o)}</span></li>`).join('')}</ul>
+      ${objetivosHTML(new CC.Motor(f, 1).objetivos)}
       <p class="movs"><b>${f.movimentos}</b> movimentos</p>${ens}
       ${J.temPresente(n) && !J.d.presentes[n] ? `<p class="presente-aviso">${I.presente} Ao concluir: +1 de cada reforço</p>` : ''}
       <button class="bt grande" id="comecar">Jogar</button></div>`);

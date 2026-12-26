@@ -23,7 +23,7 @@
 
   /* Legenda do mapa de cada fase (uma letra por casa):
      ' ' sem casa · '.' casa normal · n/N nuvem com 1/2 camadas (some quando a peça em cima estoura)
-     g/G gelo com 1/2 camadas (prende a peça; quebra quando ela entra numa combinação ou é atingida)
+     g/G gelo com 1/2 camadas (prende a peça; quebra com combinação nela ou ao lado, ou com especial)
      b/B/X cristal bruto com 1/2/3 camadas (ocupa a casa; quebra com combinação ao lado ou explosão)
      t/T tesouro escondido sob nuvem de 1/2 camadas · k tesouro dentro de cristal de 2 camadas (sai quando a casa fica limpa)
      p/P bichinho preso no gelo de 1/2 camadas (combinação ao lado ou explosão quebra o gelo; depois ele desce até o rodapé) */
@@ -188,29 +188,48 @@
       let melhor = -1, m = -1; for (let k = 0; k < this.cores; k++) if (k !== evitar && n[k] > m) { m = n[k]; melhor = k; }
       return melhor;
     }
+    /* Asteroide (especial do quadrado 2x2): mira no que mais ajuda o objetivo da fase. */
     alvoCometa(p, r0, c0) {
-      const cats = [[], [], [], []], oc = this.objetivo('cor');
-      this.cada((x, r, c) => {
-        if ((r === r0 && c === c0) || p.golpeadas.has(chave(r, c))) return;
-        if (x.bloco || x.gelo || x.tesouro) cats[0].push([r, c]);
-        else if (x.nuvem && x.peca && x.peca.tipo === 'joia') cats[1].push([r, c]);
-        else if (oc && x.peca && x.peca.cor === oc.cor) cats[2].push([r, c]);
-        else if (x.peca && x.peca.tipo === 'joia') cats[3].push([r, c]);
-      });
-      const cat = cats.find((l) => l.length); return cat ? this.sorte.um(cat) : null;
+      const livre = (r, c) => !(r === r0 && c === c0) && !p.golpeadas.has(chave(r, c));
+      const o = this.objetivos.find((x) => this.progresso(x) < x.n) || this.objetivos[0], prio = [];
+      const por = (fn) => { const l = []; this.cada((x, r, c) => { if (livre(r, c) && fn(x, r, c)) l.push([r, c]); }); return l; };
+      if (o) {
+        if (o.tipo === 'estrela') {
+          /* para cada bichinho: o gelo que o prende, senão o primeiro obstáculo (ou peça) logo abaixo dele */
+          const fixos = [], pecas = [];
+          this.cada((x, r, c) => {
+            if (!x.peca || x.peca.tipo !== 'estrela') return;
+            if (x.gelo) { if (livre(r, c)) fixos.push([r, c]); return; }
+            for (let rr = r + 1; rr < this.H; rr++) {
+              const y = this.casa(rr, c); if (!y) break;
+              if (y.peca && y.peca.tipo === 'estrela') break;
+              if ((y.bloco || y.gelo) && livre(rr, c)) { fixos.push([rr, c]); break; }
+              if (rr === r + 1 && y.peca && livre(rr, c)) pecas.push([rr, c]);
+            }
+          });
+          prio.push(fixos, pecas);
+        } else if (o.tipo === 'tesouro') prio.push(por((x) => x.tesouro));
+        else if (o.tipo === 'nuvem') prio.push(por((x) => x.nuvem > 1 && x.peca), por((x) => x.nuvem && x.peca));
+        else if (o.tipo === 'gelo') prio.push(por((x) => x.gelo));
+        else if (o.tipo === 'bloco') prio.push(por((x) => x.bloco));
+        else if (o.tipo === 'cor') prio.push(por((x) => x.peca && x.peca.cor === o.cor && !x.gelo));
+        else if (o.tipo === 'especial') prio.push(por((x) => x.peca && x.peca.esp && !x.gelo));
+      }
+      prio.push(por((x) => x.bloco || x.gelo || x.tesouro), por((x) => x.peca && x.peca.tipo === 'joia'));
+      const cat = prio.find((l) => l.length); return cat ? this.sorte.um(cat) : null;
     }
     ativar(p, esp, r, c, cor, carga) {
       if (esp === 'lh' || esp === 'lv') {
-        p.efeitos.push({ tipo: 'raio', r, c, dir: esp === 'lh' ? 'h' : 'v' });
+        p.efeitos.push({ tipo: 'raio', r, c, dir: esp === 'lh' ? 'h' : 'v', cor });
         for (let i = 0; i < (esp === 'lh' ? this.W : this.H); i++) esp === 'lh' ? this.atingir(p, r, i) : this.atingir(p, i, c);
       } else if (esp === 'bomba') {
-        p.efeitos.push({ tipo: 'onda', r, c, raio: 2 });
+        p.efeitos.push({ tipo: 'onda', r, c, raio: 2, cor });
         for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (Math.abs(dr) + Math.abs(dc) <= 2) this.atingir(p, r + dr, c + dc);
       } else if (esp === 'cometa') {
         VIZ.forEach(([dr, dc]) => this.atingir(p, r + dr, c + dc));
         const alvo = this.alvoCometa(p, r, c);
         if (alvo) {
-          p.efeitos.push({ tipo: 'cometa', de: [r, c], para: alvo, carga: carga || null });
+          p.efeitos.push({ tipo: 'cometa', de: [r, c], para: alvo, carga: carga || null, cor });
           if (carga) this.ativar(p, carga, alvo[0], alvo[1], cor); else this.atingir(p, alvo[0], alvo[1]);
         }
       } else if (esp === 'prisma') {
@@ -271,7 +290,7 @@
       const vizinhos = new Set();
       for (const gr of grupos) for (const [r, c] of gr.cels) {
         this.atingir(p, r, c);
-        VIZ.forEach(([dr, dc]) => { const x = this.casa(r + dr, c + dc); if (x && (x.bloco || (x.gelo && x.peca && x.peca.tipo === 'estrela'))) vizinhos.add(chave(r + dr, c + dc)); });
+        VIZ.forEach(([dr, dc]) => { const x = this.casa(r + dr, c + dc); if (x && (x.bloco || x.gelo)) vizinhos.add(chave(r + dr, c + dc)); });
       }
       for (const k of vizinhos) this.atingir(p, Math.floor(k / 64), k % 64);
       this.rodarFila(p);
@@ -456,20 +475,29 @@
     dica() { const l = this.listarJogadas(); return l.length ? l.sort((x, y) => y.peso - x.peso)[0] : null; }
 
     /* Chuva de estrelas: no fim da fase, cada movimento que sobrou vira um raio que estoura. */
+    /* Movimentos que sobram viram especiais que estouram sozinhos, um de cada vez. */
     bonusFinal() {
-      const passos = [];
-      if (this.mov > 0) {
-        const p = this.novoPasso('explosao', 1), cand = [];
+      const passos = [], tipos = ['lh', 'lv', 'bomba', 'cometa'];
+      for (let volta = 0; this.mov > 0 && volta < 6; volta++) {   // até 6 um a um; o resto estoura junto no fim
+        const cand = []; this.cada((x, r, c) => { if (this.movel(x) && x.peca.tipo === 'joia' && !x.peca.esp) cand.push([r, c]); });
+        if (!cand.length) break;
+        const [r, c] = this.sorte.um(cand), pc = this.g[r][c].peca;
+        this.mov--;
+        const p = this.novoPasso('explosao', 1); p.bonus = { r, c, resta: this.mov };
+        pc.esp = this.sorte.um(tipos); p.convertidas.push({ id: pc.id, esp: pc.esp });
+        this.ganhar(p, PONTOS.sobra);
+        this.atingir(p, r, c); this.rodarFila(p);
+        this.resolver(passos, null, p);
+      }
+      if (this.mov > 0) {   // chuva final: os movimentos restantes viram especiais de uma vez
+        const p = this.novoPasso('explosao', 1), cand = []; p.bonus = { resta: 0 };
         this.cada((x, r, c) => { if (this.movel(x) && x.peca.tipo === 'joia' && !x.peca.esp) cand.push([r, c]); });
-        const n = Math.min(this.mov, cand.length, 12);
-        for (let i = 0; i < n; i++) {
-          const j = this.sorte.int(cand.length), [r, c] = cand.splice(j, 1)[0], pc = this.g[r][c].peca;
-          pc.esp = this.sorte.prox() < 0.5 ? 'lh' : 'lv'; p.convertidas.push({ id: pc.id, esp: pc.esp });
+        for (let i = 0; i < Math.min(this.mov, cand.length, 10); i++) {
+          const [r, c] = cand.splice(this.sorte.int(cand.length), 1)[0], pc = this.g[r][c].peca;
+          pc.esp = this.sorte.um(tipos); p.convertidas.push({ id: pc.id, esp: pc.esp }); this.atingir(p, r, c);
         }
         this.ganhar(p, this.mov * PONTOS.sobra); this.mov = 0;
-        this.cada((x, r, c) => { if (x.peca && x.peca.esp) this.atingir(p, r, c); });
-        this.rodarFila(p);
-        this.resolver(passos, null, p);
+        this.rodarFila(p); this.resolver(passos, null, p);
       }
       return passos;
     }
