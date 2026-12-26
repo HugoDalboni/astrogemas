@@ -130,6 +130,7 @@
         v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Movimentos viram especiais!', '#bfe8ff', true);
         const passos = this.m.bonusFinal(); await v.animar(passos); this.hud();
       }
+      if (CC.gerador) CC.gerador.garantir(this.n + 10);   // abre o próximo capítulo gerado
       const nova = !CC.jogador.fase(this.n), est = this.m.estrelas(), presente = CC.jogador.vitoria(this.n, est, this.m.pontos), ultima = this.n === CC.fases.length;
       const recorde = CC.jogador.fase(this.n).pontos;
       const p = U.folha(`<div class="resultado"><h2>${ultima ? 'Você acendeu o céu inteiro!' : 'Fase concluída!'}</h2>

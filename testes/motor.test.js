@@ -190,3 +190,20 @@ test('combinação ao lado quebra o gelo', () => {
   m.explodir(m.acharGrupos().filter((g) => g.cels.some(([r]) => r === 2)), 1);
   assert.strictEqual(m.g[2][3].gelo, 0);
 });
+
+test('fases geradas: sempre as mesmas, uma meta, sem repetir tipo seguido, tabuleiro jogável', () => {
+  require(path.join(__dirname, '../jogo/js/nucleo/calibragem-geradas.js'));
+  require(path.join(__dirname, '../jogo/js/nucleo/gerador.js'));
+  CC.gerador.garantir(400);
+  assert.ok(CC.fases.length >= 400 && CC.capitulos.length >= 40);
+  const a = JSON.stringify(CC.gerador.gerarFase(57)), b = JSON.stringify(CC.gerador.gerarFase(57)); assert.strictEqual(a, b);
+  let antes = null;
+  for (const f of CC.fases.slice(30)) {
+    assert.strictEqual(f.objetivos.length, 1, `fase ${f.n}`);
+    const t = f.objetivos[0].tipo; assert.notStrictEqual(t, antes, `fase ${f.n} repete o tipo da anterior`); antes = t;
+    assert.ok(f.movimentos >= 18 && f.movimentos <= 64, `fase ${f.n}: ${f.movimentos} movimentos`);
+    assert.ok(!f.mapa[0].includes('b') && !f.mapa[0].includes('B') && !f.mapa[0].includes('X'), `fase ${f.n}: linha de cima livre`);
+    f.mapa.forEach((l) => assert.strictEqual(l, l.split('').reverse().join(''), `fase ${f.n}: simétrica`));
+    const m = new Motor(f, 11); assert.ok(m.temJogada(), `fase ${f.n} sem jogada`); assert.ok(m.objetivos[0].n > 0, `fase ${f.n} meta vazia`);
+  }
+});

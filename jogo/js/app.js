@@ -2,6 +2,8 @@
 (function (CC) {
   'use strict';
   CC.jogador = new CC.Jogador();
+  /* fases geradas: sempre um capítulo à frente de onde o jogador está */
+  if (CC.gerador) { let a; do { a = CC.jogador.atual(); CC.gerador.garantir(a + 10); } while (CC.jogador.atual() !== a); }
   CC.ceu.iniciar(document.getElementById('ceu'));
   const abrir = () => CC.ui.mostrar('inicio');
   if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(abrir); else abrir();

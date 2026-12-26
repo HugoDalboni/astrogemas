@@ -73,3 +73,9 @@ O repositório precisa ser **público** para o app conseguir ver as versões sem
 - O APK ainda não foi testado em aparelho físico; o jogo foi testado em Chromium de computador.
 - A arte, os sons e a música são feitos em código. Ficam leves, mas são mais simples que ilustrações feitas à mão.
 - Só português.
+
+## Fases geradas (31 em diante)
+
+`jogo/js/nucleo/gerador.js` cria capítulos de 10 fases conforme o jogador avança, sempre um capítulo à frente. A semente é o número da fase, então a fase 57 é igual para todo mundo. Regras: uma meta por fase; cada capítulo passa pelos 7 tipos de meta e nunca repete o tipo da fase anterior; mapas simétricos; linha de cima sempre livre e no máximo 5 casas fixas por linha; sem buracos no meio em fase de bichinhos; nada que volte ou se espalhe; dificuldade sobe aos poucos e a cada 10 fases vem uma difícil.
+
+Movimentos e estrelas das fases 31 a 230 vêm de `calibragem-geradas.js`, feito com o robô por `node testes/calibrar-geradas.js 230 12`. Depois da 230, uma conta tirada desses testes estima os movimentos. Se mudar o gerador, rode a calibragem de novo.
