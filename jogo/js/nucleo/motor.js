@@ -165,8 +165,9 @@
       this.ganhar(p, PONTOS.peca * Math.max(1, p.cascata));
       const oc = this.objetivo('cor'); if (oc && pc.cor === oc.cor && pc.esp !== 'prisma') oc.feito++;
       if (x.nuvem > 0) { x.nuvem--; this.marcarCamada(p, r, c, x, 'nuvem'); }
-      if (pc.esp) p.fila.push({ esp: pc.esp, cor: pc.cor, r, c });
+      if (pc.esp) { p.fila.push({ esp: pc.esp, cor: pc.cor, r, c }); this.contarEspecial(); }
     }
+    contarEspecial(n) { const o = this.objetivo('especial'); if (o) o.feito += n || 1; }
     rodarFila(p) {
       while (p.fila.length) { const a = p.fila.shift(); this.ativar(p, a.esp, a.r, a.c, a.cor); }
     }
@@ -364,11 +365,22 @@
         this.g[r1][c1].peca = null; this.g[r2][c2].peca = null;
         p.removidas.push({ r: r2, c: c2, id: a.id, cor: a.cor, esp: a.esp }, { r: r1, c: c1, id: b.id, cor: b.cor, esp: b.esp });
         p.golpeadas.add(chave(r1, c1)); p.golpeadas.add(chave(r2, c2));
+        this.contarEspecial((a.esp ? 1 : 0) + (b.esp ? 1 : 0));
         this.combinar(p, a, b, r2, c2);
         this.rodarFila(p);
         return { ok: true, passos: this.resolver(passos, null, p) };
       }
       return { ok: true, passos: this.resolver(passos, [[r2, c2], [r1, c1]]) };
+    }
+
+    /* Toque numa joia especial: ela estoura na hora e gasta um movimento. */
+    ativarToque(r, c) {
+      const x = this.casa(r, c);
+      if (this.mov <= 0 || !this.movel(x) || !x.peca.esp) return { ok: false };
+      this.mov--; this.jogadas++;
+      const p = this.novoPasso('explosao', 1);
+      this.atingir(p, r, c); this.rodarFila(p);
+      return { ok: true, passos: this.resolver([], null, p) };
     }
 
     /* Reforço martelo: um golpe numa casa, sem gastar movimento. */

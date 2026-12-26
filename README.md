@@ -16,9 +16,11 @@ Jogo de combinar joias (estilo "três em linha") para Android, original, 100% of
 | 4 em linha | Raio | limpa a linha ou a coluna |
 | Quadrado 2x2 | Cometa | voa até um obstáculo ou objetivo |
 | L ou T | Nova | explode tudo em volta (raio 2) |
-| 5 em linha | Prisma | estoura todas as joias de uma cor |
+| 5 em linha | Buraco negro | suga todas as joias de uma cor |
 
-Trocar dois especiais entre si faz uma combinação maior (raio + raio = cruz, raio + nova = cruz larga, nova + nova = explosão grande, cometa + especial = o cometa leva o especial, prisma + especial = todas as joias da cor viram aquele especial, prisma + prisma = limpa o tabuleiro).
+Trocar dois especiais entre si faz uma combinação maior (raio + raio = cruz, raio + nova = cruz larga, nova + nova = explosão grande, cometa + especial = o cometa leva o especial, buraco negro + especial = todas as joias da cor viram aquele especial, buraco negro + buraco negro = limpa o tabuleiro).
+
+Tocar numa joia especial também faz ela estourar na hora, gastando um movimento. Toda fase tem um objetivo concreto (juntar joias, estourar especiais, limpar nuvens, gelo ou cristal, ou trazer estrelas cadentes), mostrado num quadro no começo da fase.
 
 Objetivos de fase: pontos, juntar joias de uma cor, limpar nuvens, quebrar gelo, quebrar cristal bruto e trazer estrelas cadentes até embaixo.
 

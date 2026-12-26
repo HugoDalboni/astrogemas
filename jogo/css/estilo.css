@@ -162,3 +162,10 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 800; margin: 0; letter-spa
 .ref:active { transform: scale(.95); }
 @media (max-height: 640px) { .objetivos img { width: 30px; height: 30px; } .hud .movs b { font-size: 26px; } .ref { padding: 5px; } .ref-nome { display: none; } }
 @media (prefers-reduced-motion: reduce) { .inicio .bt.grande, .no.atual, .no .pres { animation: none; } }
+.banner-obj { position: absolute; inset: 12% 6% auto; z-index: 3; padding: 18px 16px 14px; border-radius: 26px; text-align: center; cursor: pointer;
+  background: linear-gradient(180deg, rgba(58, 44, 150, 0.96), rgba(24, 18, 72, 0.97)); border: 1.5px solid rgba(255, 255, 255, 0.28); box-shadow: 0 20px 50px rgba(0, 0, 0, .5);
+  opacity: 0; transform: scale(.85); transition: opacity .3s, transform .35s cubic-bezier(.2, 1.4, .4, 1); }
+.banner-obj.visivel { opacity: 1; transform: none; }
+.banner-obj h3 { font-size: 28px; color: var(--ouro); } .banner-obj p { margin: 6px 0 0; color: var(--suave); } .banner-obj p b { font-family: var(--titulo); font-size: 22px; color: var(--texto); }
+.banner-obj small { display: block; margin-top: 8px; color: var(--suave); opacity: .7; }
+.objetivos { cursor: pointer; }

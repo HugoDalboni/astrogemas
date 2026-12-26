@@ -105,3 +105,17 @@ test('martelo e embaralhar não gastam movimento', () => {
   assert.ok(m.martelo(3, 3).ok); assert.ok(m.reforcoEmbaralhar().ok); assert.strictEqual(m.mov, mov);
   invariantes(m, 'reforços');
 });
+
+test('tocar numa joia especial estoura e gasta um movimento; joia comum não', () => {
+  const m = new Motor(fase(Array(6).fill('......'), { objetivos: [{ tipo: 'especial', n: 1 }] }), 21);
+  const mov = m.mov;
+  assert.strictEqual(m.ativarToque(2, 2).ok, false, 'joia comum não ativa');
+  m.g[2][2].peca.esp = 'lh';
+  const r = m.ativarToque(2, 2); assert.ok(r.ok);
+  assert.strictEqual(m.mov, mov - 1); assert.ok(m.completo(), 'conta no objetivo de especiais');
+  invariantes(m, 'toque');
+});
+
+test('toda fase tem objetivo concreto (nenhuma só de pontos)', () => {
+  for (const f of CC.fases) assert.ok(f.objetivos.some((o) => o.tipo !== 'pontos'), `fase ${f.n}`);
+});

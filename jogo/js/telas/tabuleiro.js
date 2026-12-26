@@ -126,14 +126,19 @@
       if (sons.has('martelo')) { CC.som.tocar('martelo'); this.tremer(7); }
       if (p.removidas.length) CC.som.tocar('estouro', p.cascata);
       if (p.efeitos.length) await espera(60);
-      const soma = [0, 0, 0], tipos = new Set();
+      const soma = [0, 0, 0], tipos = new Set(), puxadas = new Map();
+      for (const e of p.efeitos) if (e.tipo === 'prisma') for (const [r, c] of e.alvos) puxadas.set(r * 64 + c, [e.r, e.c]);
       const sumir = p.removidas.map((rm) => {
         const s = this.sprites.get(rm.id); if (this.ids[rm.r] && this.ids[rm.r][rm.c] === rm.id) this.ids[rm.r][rm.c] = null;
         soma[0] += rm.c; soma[1] += rm.r; soma[2]++;
         if (!s) return null;
         const cor = rm.cor >= 0 ? A.JOIAS[rm.cor].base : '#ffffff';
         this.particulas(this.px(rm.c), this.py(rm.r), cor, rm.esp ? 14 : 8, this.L * 4);
-        const x0 = s.es;
+        const x0 = s.es, buraco = puxadas.get(rm.r * 64 + rm.c);
+        if (buraco) {   // a joia é sugada em espiral para o buraco negro
+          const sx = s.x, sy = s.y;
+          return this.tween(520, (q) => { const k = q * q; s.x = sx + (buraco[1] - sx) * k; s.y = sy + (buraco[0] - sy) * k; s.rot = q * 6; s.es = x0 * (1 - k * 0.85); s.al = 1 - Math.max(0, q - 0.7) * 3.3; }, (q) => q).then(() => this.sprites.delete(rm.id));
+        }
         return this.tween(200, (q) => { s.es = x0 * (q < 0.3 ? 1 + q * 0.8 : (1.24 * (1 - (q - 0.3) / 0.7))); s.al = 1 - Math.max(0, q - 0.5) * 2; }).then(() => this.sprites.delete(rm.id));
       });
       for (const c of p.camadas) {
@@ -234,10 +239,12 @@
         const cel = ini; ini = null; void ev;
         if (this.sel && Math.abs(this.sel[0] - cel[0]) + Math.abs(this.sel[1] - cel[1]) === 1) { const a = this.sel; this.sel = null; this.pedirTroca(a, cel); }
         else if (this.sel && this.sel[0] === cel[0] && this.sel[1] === cel[1]) this.sel = null;
+        else if (this.ehEspecial(cel) && this.ev.aoTocarEspecial) { this.sel = null; this.ev.aoTocarEspecial(cel[0], cel[1]); }
         else { this.sel = cel; CC.som.tocar('selecionar'); }
       };
       this.cv.addEventListener('pointerup', fim); this.cv.addEventListener('pointercancel', () => { ini = null; });
     }
+    ehEspecial([r, c]) { const x = this.m.casa(r, c); return !!(x && x.peca && x.peca.esp && !x.gelo); }
     pedirTroca(a, b) { if (this.ev.aoTrocar) this.ev.aoTrocar(a, b); }
 
     /* ---------- desenho ---------- */
@@ -292,7 +299,7 @@
     desenharEfeitos(ctx, dt) {
       const L = this.L;
       for (const e of this.efeitos) {
-        e.vida -= dt * (e.tipo === 'prisma' ? 2 : e.tipo === 'supernova' ? 1.2 : 3.2);
+        e.vida -= dt * (e.tipo === 'prisma' ? 1.4 : e.tipo === 'supernova' ? 1.2 : 3.2);
         const v = Math.max(0, e.vida);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         if (e.tipo === 'raio') {
@@ -313,15 +320,29 @@
           ctx.strokeStyle = `rgba(255,255,255,${0.6 * v + 0.2})`; ctx.lineWidth = L * 0.12; ctx.lineCap = 'round';
           ctx.beginPath(); for (let k = Math.max(0, q - 0.35); k <= q; k += 0.03) { const [x, y] = pt(k); k === Math.max(0, q - 0.35) ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
           const [hx, hy] = pt(q); ctx.fillStyle = '#fff'; ctx.shadowColor = '#bfe8ff'; ctx.shadowBlur = L * 0.6; ctx.beginPath(); ctx.arc(hx, hy, L * 0.16, 0, TAU); ctx.fill();
-        } else if (e.tipo === 'prisma') {
-          const x0 = this.px(e.c), y0 = this.py(e.r);
-          e.alvos.forEach(([r, c], i) => {
-            ctx.strokeStyle = `hsla(${(i * 47) % 360},100%,75%,${v})`; ctx.lineWidth = L * 0.08;
-            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(this.px(c), this.py(r)); ctx.stroke();
-          });
+        } else if (e.tipo === 'prisma') {   // buraco negro: redemoinho escuro que puxa as joias
+          const x0 = this.px(e.c), y0 = this.py(e.r), q = 1 - v, raio = L * (1.2 + Math.sin(q * Math.PI) * 2.2);
+          ctx.globalCompositeOperation = 'source-over';
+          const g = ctx.createRadialGradient(x0, y0, 0, x0, y0, raio);
+          g.addColorStop(0, `rgba(0,0,0,${0.85 * v})`); g.addColorStop(0.35, `rgba(40,10,70,${0.6 * v})`); g.addColorStop(1, 'rgba(40,10,70,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x0, y0, raio, 0, TAU); ctx.fill();
+          ctx.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < 4; i++) {
+            ctx.strokeStyle = `rgba(${i % 2 ? '255,150,220' : '170,130,255'},${0.7 * v})`; ctx.lineWidth = L * 0.08;
+            ctx.beginPath();
+            for (let k = 0; k <= 24; k++) { const f = k / 24, a = i * TAU / 4 + f * 3.2 + q * 8, r = raio * (1 - f) * 0.9; const x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+            ctx.stroke();
+          }
+          ctx.strokeStyle = `rgba(255,200,140,${v})`; ctx.lineWidth = L * 0.06; ctx.beginPath(); ctx.arc(x0, y0, L * 0.42, 0, TAU); ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';   // o próprio buraco negro cresce e some no meio do redemoinho
+          A.desenharPeca(ctx, { cor: -1, esp: 'prisma', tipo: 'joia' }, x0, y0, L * (1 + Math.sin(q * Math.PI) * 0.9), q * 4, 1, Math.min(1, v * 2.5));
         } else if (e.tipo === 'supernova') {
           const raio = (1 - v) * L * Math.max(this.m.W, this.m.H) * 1.2;
-          ctx.strokeStyle = `rgba(255,255,255,${v})`; ctx.lineWidth = L * 0.6 * v; ctx.beginPath(); ctx.arc(this.px(e.c), this.py(e.r), raio, 0, TAU); ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+          const g = ctx.createRadialGradient(this.px(e.c), this.py(e.r), 0, this.px(e.c), this.py(e.r), L * 3 * Math.sin(v * Math.PI) + 1);
+          g.addColorStop(0, `rgba(0,0,0,${0.9 * v})`); g.addColorStop(1, 'rgba(30,0,60,0)'); ctx.fillStyle = g; ctx.fillRect(this.ox - L, this.oy - L, L * (this.m.W + 2), L * (this.m.H + 2));
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = `rgba(255,190,240,${v})`; ctx.lineWidth = L * 0.6 * v; ctx.beginPath(); ctx.arc(this.px(e.c), this.py(e.r), raio, 0, TAU); ctx.stroke();
         } else if (e.tipo === 'martelo') {
           ctx.strokeStyle = `rgba(255,240,200,${v})`; ctx.lineWidth = L * 0.15; ctx.beginPath(); ctx.arc(this.px(e.c), this.py(e.r), (1 - v) * L * 1.2 + L * 0.2, 0, TAU); ctx.stroke();
         }

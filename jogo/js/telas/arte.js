@@ -6,7 +6,7 @@
   const JOIAS = [
     { nome: 'ciano', base: '#3FD6E8', claro: '#C4F8FF', escuro: '#0A6F8C' },
     { nome: 'rosa', base: '#F35BC6', claro: '#FFCBEE', escuro: '#8E1A6C' },
-    { nome: 'lua', base: '#FFC93C', claro: '#FFF3B8', escuro: '#B86F00' },
+    { nome: 'dourada', base: '#FFC93C', claro: '#FFF3B8', escuro: '#B86F00' },
     { nome: 'verde', base: '#4BE08A', claro: '#CFFFE0', escuro: '#11803F' },
     { nome: 'violeta', base: '#9B7BFF', claro: '#E6DDFF', escuro: '#3F25A8' },
     { nome: 'coral', base: '#FF7A59', claro: '#FFD8CB', escuro: '#A8331A' }
@@ -49,6 +49,14 @@
     if (k === 0) { const ext = [[0, -R], [R * 0.58, -R * 0.42], [R * 0.84, 0], [R * 0.58, R * 0.45], [0, R], [-R * 0.58, R * 0.45], [-R * 0.84, 0], [-R * 0.58, -R * 0.42]]; return { ext, int: ext.map(([x, y]) => [x * 0.46, y * 0.46 - R * 0.05]) }; }
     if (k === 1) { const ext = poligono(6, R * 0.95, -Math.PI / 2); return { ext, int: poligono(6, R * 0.5, -Math.PI / 2).map(([x, y]) => [x, y - R * 0.04]) }; }
     if (k === 3) { const ext = poligono(3, R * 1.04, -Math.PI / 2).map(([x, y]) => [x, y + R * 0.14]); return { ext, int: ext.map(([x, y]) => [x * 0.42, (y - R * 0.14) * 0.42 + R * 0.1]) }; }
+    if (k === 2) {     // gota (lapidação pera)
+      const cy = R * 0.26, rr = R * 0.68, ext = [[0, -R]];
+      for (let i = 0; i <= 10; i++) { const a = (-38 + i * 25.6) * Math.PI / 180; ext.push([Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+      return { ext, int: ext.map(([x, y]) => [x * 0.46, (y - R * 0.12) * 0.46 + R * 0.12]) };
+    }
+    if (k === 4) {     // redonda (lapidação brilhante)
+      return { ext: poligono(12, R * 0.92, -Math.PI / 2), int: poligono(12, R * 0.48, -Math.PI / 2).map(([x, y]) => [x, y - R * 0.04]) };
+    }
     if (k === 5) { const r = R * 0.86, c = R * 0.3; const ext = [[-r + c, -r], [r - c, -r], [r, -r + c], [r, r - c], [r - c, r], [-r + c, r], [-r, r - c], [-r, -r + c]]; return { ext, int: ext.map(([x, y]) => [x * 0.52, y * 0.52 - R * 0.04]) }; }
     return null;
   }
@@ -110,60 +118,43 @@
       caminho(ctx, ct.int); ctx.stroke();
       verniz(ctx, path, R, 0.32);
       borda(ctx, path, R, j);
-    } else if (k === 4) {     // orbe: esfera de vidro com anel
-      const path = new Path2D(); path.arc(0, 0, R * 0.9, 0, TAU);
-      ctx.save(); ctx.shadowColor = j.base; ctx.shadowBlur = R * 0.55; ctx.fillStyle = j.escuro; ctx.fill(path); ctx.restore();
-      const g = ctx.createRadialGradient(-R * 0.32, -R * 0.38, R * 0.04, 0, 0, R * 0.95);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, j.claro); g.addColorStop(0.55, j.base); g.addColorStop(1, escuro2);
-      ctx.fillStyle = g; ctx.fill(path);
-      ctx.save(); ctx.clip(path);
-      const n = ctx.createRadialGradient(R * 0.2, R * 0.25, 0, R * 0.2, R * 0.25, R * 0.6); n.addColorStop(0, 'rgba(255,170,255,0.45)'); n.addColorStop(1, 'rgba(255,170,255,0)');
-      ctx.fillStyle = n; ctx.fillRect(-R, -R, 2 * R, 2 * R);
-      const rim = ctx.createRadialGradient(0, R * 0.2, R * 0.6, 0, 0, R * 0.92); rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(200,190,255,0.55)');
-      ctx.fillStyle = rim; ctx.fillRect(-R, -R, 2 * R, 2 * R);
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = R * 0.075;
-      ctx.beginPath(); ctx.ellipse(0, R * 0.05, R * 0.88, R * 0.26, -0.35, 0.12 * Math.PI, 0.96 * Math.PI); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = R * 0.04;
-      ctx.beginPath(); ctx.ellipse(0, R * 0.05, R * 0.88, R * 0.26, -0.35, 1.12 * Math.PI, 1.9 * Math.PI); ctx.stroke();
-      borda(ctx, path, R * 0.98, j);
-    } else {                  // lua crescente com volume e crateras fundas
-      const cx = R * 0.45, cy = -R * 0.3, r2 = R * 0.7, r1 = R * 0.92;
-      const path = new Path2D(); path.arc(0, 0, r1, 0, TAU);
-      ctx.save(); ctx.shadowColor = j.base; ctx.shadowBlur = R * 0.55;
-      const g = ctx.createRadialGradient(-R * 0.5, -R * 0.1, R * 0.05, -R * 0.1, 0, R * 1.05);
-      g.addColorStop(0, '#fffbe0'); g.addColorStop(0.3, j.claro); g.addColorStop(0.65, j.base); g.addColorStop(1, escuro2);
-      ctx.fillStyle = g; ctx.fill(path); ctx.restore();
-      [[-0.55, 0.25, 0.13], [-0.2, 0.62, 0.1], [-0.62, -0.25, 0.08], [-0.15, 0.25, 0.06]].forEach(([x, y, r]) => {
-        const cg = ctx.createRadialGradient((x - r * 0.4) * R, (y - r * 0.4) * R, 0, x * R, y * R, r * R);
-        cg.addColorStop(0, 'rgba(140,80,0,0.55)'); cg.addColorStop(0.75, 'rgba(184,111,0,0.25)'); cg.addColorStop(1, 'rgba(255,240,190,0.5)');
-        ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, TAU); ctx.fill();
-      });
-      verniz(ctx, path, R, 0.45);
-      ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(cx, cy, r2, 0, TAU); ctx.fill(); ctx.restore();
-      ctx.save(); ctx.beginPath(); ctx.rect(-2 * R, -2 * R, 4 * R, 4 * R); ctx.arc(cx, cy, r2, 0, TAU); ctx.clip('evenodd'); borda(ctx, path, R, j); ctx.restore();
-      ctx.save(); ctx.clip(path); ctx.beginPath(); ctx.arc(cx, cy, r2, 0, TAU);
-      ctx.strokeStyle = 'rgba(255,240,180,0.8)'; ctx.lineWidth = Math.max(1, R * 0.05); ctx.stroke(); ctx.restore();
     }
     brilho(ctx, R);
     ctx.restore();
   }
 
+  /* Buraco negro (especial de 5 em linha): disco de luz girando em volta de um centro escuro. */
+  function discoBuraco(ctx, R) {
+    ctx.save();
+    const g = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.2, 'rgba(255,214,140,0.95)'); g.addColorStop(0.45, 'rgba(255,110,180,0.85)');
+    g.addColorStop(0.75, 'rgba(140,90,255,0.45)'); g.addColorStop(1, 'rgba(80,60,200,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';      // braços em espiral recortados no disco
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(TAU / 3); ctx.beginPath();
+      for (let k = 0; k <= 30; k++) { const q = k / 30, a = q * 2.6, r = R * (0.35 + q * 0.7); const x = Math.cos(a) * r, y = Math.sin(a) * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.lineWidth = R * 0.12; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+    }
+    ctx.restore();
+  }
   function formaPrisma(ctx, R, t) {
     ctx.save();
-    ctx.shadowColor = '#ffffff'; ctx.shadowBlur = R * 0.6;
-    ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, TAU);
-    let g;
-    if (ctx.createConicGradient) {
-      g = ctx.createConicGradient(t || 0, 0, 0);
-      ['#ff5f7e', '#ffb347', '#fff36b', '#5fff9a', '#5fd6ff', '#9b7bff', '#ff5fd2', '#ff5f7e'].forEach((c, i, a) => g.addColorStop(i / (a.length - 1), c));
-    } else { g = ctx.createLinearGradient(-R, -R, R, R); g.addColorStop(0, '#ff5f7e'); g.addColorStop(0.5, '#5fd6ff'); g.addColorStop(1, '#9b7bff'); }
-    ctx.fillStyle = g; ctx.fill(); ctx.shadowBlur = 0;
-    const b = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.9);
-    b.addColorStop(0, 'rgba(255,255,255,0.95)'); b.addColorStop(0.35, 'rgba(255,255,255,0.35)'); b.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = b; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = R * 0.06; ctx.stroke();
-    brilho(ctx, R);
+    const halo = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 1.15);
+    halo.addColorStop(0, 'rgba(170,110,255,0.45)'); halo.addColorStop(1, 'rgba(170,110,255,0)');
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, R * 1.15, 0, TAU); ctx.fill();
+    const s = sprite('disco', Math.round(R * 2.5), (c, r) => discoBuraco(c, r));
+    ctx.save(); ctx.scale(1, 0.62); ctx.rotate((t || 0) * 1.6); ctx.drawImage(s, -s.width / 2, -s.height / 2); ctx.restore();
+    const brilhoA = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 0.62);
+    brilhoA.addColorStop(0, 'rgba(255,200,255,0.9)'); brilhoA.addColorStop(1, 'rgba(255,200,255,0)');
+    ctx.fillStyle = brilhoA; ctx.beginPath(); ctx.arc(0, 0, R * 0.62, 0, TAU); ctx.fill();
+    const nucleo = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.4);
+    nucleo.addColorStop(0, '#000000'); nucleo.addColorStop(0.85, '#05010d'); nucleo.addColorStop(1, '#2a0d3a');
+    ctx.fillStyle = nucleo; ctx.beginPath(); ctx.arc(0, 0, R * 0.36, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(255,190,120,${0.55 + 0.3 * Math.sin((t || 0) * 5)})`; ctx.lineWidth = Math.max(1, R * 0.035);
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.39, 0, TAU); ctx.stroke();
+    ctx.save(); ctx.scale(1, 0.62); ctx.rotate((t || 0) * 1.6 + 1.3); ctx.globalAlpha = 0.55;   // a metade da frente do disco passa por cima do centro
+    ctx.beginPath(); ctx.rect(-R, 0, 2 * R, R); ctx.clip(); ctx.drawImage(s, -s.width / 2, -s.height / 2); ctx.restore();
     ctx.restore();
   }
 
@@ -218,8 +209,7 @@
     if (pc.tipo === 'estrela') {
       const s = sprite('estrela', tam, formaEstrelaCadente); ctx.translate(0, Math.sin(t * 3) * tam * 0.04); ctx.drawImage(s, -s.width / 2, -s.height / 2);
     } else if (pc.esp === 'prisma') {
-      const s = sprite('prisma', tam, (c, R) => formaPrisma(c, R * 0.95, 0));
-      ctx.rotate(t * 1.2); ctx.drawImage(s, -s.width / 2, -s.height / 2);
+      formaPrisma(ctx, tam / 2 * 0.98, t);
     } else {
       /* movimento: a joia flutua e balança de leve; de tempos em tempos um reflexo passa por ela */
       const fase = (t * 0.22) % 1, N = 10;
@@ -352,7 +342,8 @@
     else if (tipo === 'gelo') { formaJoia(ctx, 0, tam * 0.3); gelo(ctx, 0, 0, tam * 0.9, 1); }
     else if (tipo === 'bloco') bloco(ctx, 0, 0, tam * 0.95, 2);
     else if (tipo === 'pontos') { ctx.fillStyle = '#ffd96b'; ctx.shadowColor = '#ffd96b'; ctx.shadowBlur = tam * 0.2; faisca(ctx, 0, 0, tam * 0.38); }
-    else if (tipo === 'prisma') formaPrisma(ctx, tam * 0.36, 0);
+    else if (tipo === 'prisma') formaPrisma(ctx, tam * 0.36, 0.6);
+    else if (tipo === 'especial') { const sp = sprite('j1', tam * 0.8, (cc, R) => formaJoia(cc, 1, R * 0.92)); ctx.drawImage(sp, -sp.width / 2, -sp.height / 2); enfeiteEspecial(ctx, 'bomba', tam * 0.4, 0.4, JOIAS[1]); }
     else if (tipo === 'lh' || tipo === 'lv' || tipo === 'bomba' || tipo === 'cometa') {
       const s = sprite('j' + (cor || 0), tam * 0.8, (cc, R) => formaJoia(cc, cor || 0, R * 0.86)); ctx.drawImage(s, -s.width / 2, -s.height / 2);
       enfeiteEspecial(ctx, tipo, tam * 0.4, 0.4, JOIAS[cor || 0]);

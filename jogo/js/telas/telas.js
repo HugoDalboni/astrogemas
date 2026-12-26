@@ -5,12 +5,13 @@
   const icones = {};
   const ic = (tipo, cor) => { const k = tipo + (cor || 0); if (!icones[k]) icones[k] = A.icone(tipo, cor, 96); return icones[k]; };
 
-  const PLURAIS = ['diamantes azuis', 'hexágonos rosa', 'luas douradas', 'triângulos verdes', 'orbes violeta', 'joias coral'];
-  const NOMES_ESP = { lh: 'Raio', lv: 'Raio', cometa: 'Cometa', bomba: 'Nova', prisma: 'Prisma' };
+  const PLURAIS = ['diamantes azuis', 'hexágonos rosa', 'gotas douradas', 'triângulos verdes', 'joias redondas violeta', 'joias quadradas coral'];
+  const NOMES_ESP = { lh: 'Raio', lv: 'Raio', cometa: 'Cometa', bomba: 'Nova', prisma: 'Buraco negro' };
   function textoObjetivo(o) {
     switch (o.tipo) {
       case 'pontos': return `Faça ${o.n.toLocaleString('pt-BR')} pontos`;
       case 'cor': return `Junte ${o.n} ${PLURAIS[o.cor]}`;
+      case 'especial': return `Estoure ${o.n} joias especiais`;
       case 'nuvem': return 'Limpe todas as nuvens';
       case 'gelo': return 'Quebre todo o gelo';
       case 'bloco': return 'Quebre todo o cristal bruto';
@@ -19,6 +20,8 @@
     return '';
   }
   function iconeObjetivo(o) { return ic(o.tipo === 'cor' ? 'cor' : o.tipo, o.cor); }
+  /* Quadro grande com os objetivos, mostrado no começo da fase (e ao tocar nos objetivos do alto). */
+  function objetivosHTML(objs) { return `<ul class="objs">${objs.map((o) => `<li><img src="${iconeObjetivo(o)}" alt=""><span>${textoObjetivo(o)}</span></li>`).join('')}</ul>`; }
 
   const ENSINOS = {
     troca: { titulo: 'Como jogar', texto: 'Arraste uma joia para trocar com a vizinha (ou toque numa e depois na outra). Junte 3 ou mais iguais em linha para estourar.', icones: [['cor', 0], ['cor', 0], ['cor', 0]] },
@@ -34,10 +37,10 @@
       ['lh', 2, '4 em linha', 'Raio: limpa a linha ou a coluna'],
       ['cometa', 3, 'Quadrado 2x2', 'Cometa: voa até um obstáculo'],
       ['bomba', 1, 'Forma de L ou T', 'Nova: explode tudo em volta'],
-      ['prisma', 0, '5 em linha', 'Prisma: estoura uma cor inteira']
+      ['prisma', 0, '5 em linha', 'Buraco negro: suga todas as joias de uma cor']
     ];
     return `<ul class="especiais">${linhas.map(([e, c, como, faz]) => `<li><img src="${ic(e, c)}" alt=""><div><b>${como}</b><span>${faz}</span></div></li>`).join('')}</ul>
-      <p class="nota">Troque dois especiais entre si para uma combinação ainda maior. Dois prismas limpam o tabuleiro inteiro.</p>`;
+      <p class="nota">Toque numa joia especial para estourar na hora (gasta um movimento). Troque dois especiais entre si para uma combinação ainda maior; dois buracos negros limpam o tabuleiro inteiro.</p>`;
   }
   function ensinoHTML(k) {
     const e = ENSINOS[k]; if (!e) return '';
@@ -159,5 +162,5 @@
       <div class="ensino"><h3>Jogo justo</h3><p>Sem vidas e sem espera: perdeu, tenta de novo na hora. Nenhum obstáculo volta depois de quebrado. Se não houver jogada, o tabuleiro é embaralhado de graça. Depois de 3 derrotas seguidas na mesma fase, o céu oferece 5 movimentos extras. Os reforços só são gastos quando você vence: se perder, eles voltam.</p></div>`, { classe: 'longa' });
   }
 
-  CC.telas = { textoObjetivo, iconeObjetivo, preFase, ajustes, comoJogar, ic, NOMES_ESP };
+  CC.telas = { textoObjetivo, iconeObjetivo, objetivosHTML, preFase, ajustes, comoJogar, ic, NOMES_ESP };
 })(globalThis.CC = globalThis.CC || {});

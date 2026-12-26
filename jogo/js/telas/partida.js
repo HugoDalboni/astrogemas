@@ -25,6 +25,7 @@
         </footer></div>`;
       U.$('#pausa', el).onclick = () => { CC.som.tocar('botao'); this.pausa(); };
       U.$$('.ref', el).forEach((b) => (b.onclick = () => this.reforco(b.dataset.ref)));
+      U.$('#objs', el).onclick = () => { CC.som.tocar('botao'); this.mostrarObjetivo(); };
       this.iniciar();
     },
     iniciar() {
@@ -33,10 +34,26 @@
       this.usados = { martelo: 0, troca: 0, embaralhar: 0 }; this.ajudaUsada = false; this.fim = false; this.modo = null;
       const primeira = this.n === 1 && !CC.jogador.fase(1);
       this.vista = new CC.Vista(U.$('#tab', this.el), this.m, {
-        aoTrocar: (a, b) => this.trocar(a, b), aoMartelo: (r, c) => this.martelo(r, c),
+        aoTrocar: (a, b) => this.trocar(a, b), aoMartelo: (r, c) => this.martelo(r, c), aoTocarEspecial: (r, c) => this.tocarEspecial(r, c),
         aoPasso: () => this.hud(), dicaDepois: primeira ? 1200 : CC.config.dicaDepoisDe
       });
-      this.montarObjetivos(); this.hud();
+      this.montarObjetivos(); this.hud(); this.mostrarObjetivo();
+    },
+    /* Quadro do objetivo no começo da fase; some sozinho ou com um toque. */
+    mostrarObjetivo() {
+      const area = U.$('.area-tab', this.el), velho = U.$('.banner-obj', area); if (velho) velho.remove();
+      const b = document.createElement('div'); b.className = 'banner-obj';
+      b.innerHTML = `<h3>Objetivo</h3>${CC.telas.objetivosHTML(this.m.objetivos)}<p><b>${this.m.mov}</b> movimentos</p><small>Toque para jogar</small>`;
+      area.appendChild(b); requestAnimationFrame(() => b.classList.add('visivel'));
+      const fechar = () => { b.classList.remove('visivel'); setTimeout(() => b.remove(), 300); };
+      b.onclick = fechar; setTimeout(fechar, 3200);
+    },
+    async tocarEspecial(r, c) {
+      if (this.fim || this.vista.travado) return;
+      if (this.modo === 'troca') { this.vista.sel = [r, c]; return; }
+      const res = this.m.ativarToque(r, c); if (!res.ok) return;
+      CC.som.vibrar(20);
+      await this.vista.animar(res.passos); this.hud(); this.conferir();
     },
     montarObjetivos() {
       U.$('#objs', this.el).innerHTML = this.m.objetivos.map((o, i) => `<li data-i="${i}" title="${U.esc(T().textoObjetivo(o))}"><img src="${T().iconeObjetivo(o)}" alt=""><b></b><span class="ok">${I.check}</span></li>`).join('');

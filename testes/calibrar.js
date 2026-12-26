@@ -10,8 +10,11 @@ const CC = require(path.join(__dirname, '../jogo/js/nucleo/motor.js'));
 require(path.join(__dirname, '../jogo/js/nucleo/fases.js'));
 const { jogar } = require('./robo.js');
 const N = +process.argv[2] || 24;
+const so = (process.argv[3] || '').split(',').filter(Boolean).map(Number);   // só estas fases (as outras ficam como estão)
+let antigo = []; try { antigo = require(path.join(__dirname, '../jogo/js/nucleo/calibragem.js')).CALIBRAGEM || []; } catch (e) { /* primeira vez */ }
 const saida = [];
 for (const base of CC.fases) {
+  if (so.length && !so.includes(base.n) && antigo[base.n - 1]) { saida.push(antigo[base.n - 1]); continue; }
   const alvo = base.n <= 3 ? 0.95 : base.dificil ? 0.5 : 0.75;
   const rodar = (mov) => {
     const f = Object.assign({}, base, { movimentos: mov }), rs = [];
