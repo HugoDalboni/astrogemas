@@ -1,13 +1,14 @@
 # Publica uma versão nova do Astrogemas: APK assinado com a chave oficial, em Releases.
-# Como usar: aumente "versao" em jogo/js/nucleo/config.js, escreva novidades/vX.Y.Z.md,
-# e em Actions > "Publicar versão" toque em Run workflow (ou envie uma tag vX.Y.Z).
+# Automático: a cada envio para a main, se a "versao" de jogo/js/nucleo/config.js ainda não foi publicada,
+# publica sozinho (precisa de novidades/vX.Y.Z.md). Se a versão já existe, não faz nada.
+# Também dá para rodar à mão em Actions > "Publicar versão" > Run workflow (ou enviando uma tag vX.Y.Z).
 # Precisa do segredo ASTROGEMAS_SENHA (Settings > Secrets and variables > Actions), com 16 caracteres ou mais.
 # Na primeira vez, a chave oficial é criada aqui e guardada no ramo "chave-oficial" (arquivo chave-oficial.p12.enc),
 # trancada com essa senha. Não apague esse ramo.
 name: Publicar versão
 on:
   workflow_dispatch:
-  push: { tags: ['v*'] }
+  push: { branches: [main], tags: ['v*'] }
 permissions: { contents: write }
 concurrency: { group: publicar-versao, cancel-in-progress: false }
 jobs:
@@ -18,11 +19,23 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Confere se a versão é nova
+        id: nova
+        run: |
+          V=$(grep -oP "versao: '\K[0-9]+\.[0-9]+\.[0-9]+" jogo/js/nucleo/config.js)
+          if gh release view "v$V" > /dev/null 2>&1; then
+            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ]; then echo "A versão v$V já está publicada; nada a fazer."; echo "nova=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+            echo "::error::A versão v$V já foi publicada. Aumente versao em jogo/js/nucleo/config.js."; exit 1
+          fi
+          echo "nova=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.nova.outputs.nova == 'true'
         with: { node-version: 22 }
       - name: Roda os testes
+        if: steps.nova.outputs.nova == 'true'
         run: node --test testes/motor.test.js
       - name: Confere senha, versão e novidades
+        if: steps.nova.outputs.nova == 'true'
         run: |
           V=$(grep -oP "versao: '\K[0-9]+\.[0-9]+\.[0-9]+" jogo/js/nucleo/config.js)
           echo "TAG=v$V" >> "$GITHUB_ENV"
@@ -30,8 +43,8 @@ jobs:
           if [ -z "$ASTROGEMAS_SENHA" ]; then echo "::error::Falta o segredo ASTROGEMAS_SENHA (Settings > Secrets and variables > Actions)."; exit 1; fi
           if [ ${#ASTROGEMAS_SENHA} -lt 16 ]; then echo "::error::A senha do segredo ASTROGEMAS_SENHA precisa ter 16 caracteres ou mais."; exit 1; fi
           if [ ! -f "novidades/v$V.md" ]; then echo "::error::Escreva novidades/v$V.md com o que mudou."; exit 1; fi
-          if gh release view "v$V" > /dev/null 2>&1; then echo "::error::A versão v$V já foi publicada. Aumente versao em jogo/js/nucleo/config.js."; exit 1; fi
       - name: Prepara a chave oficial
+        if: steps.nova.outputs.nova == 'true'
         run: |
           K="$RUNNER_TEMP/astrogemas.p12"; E="$RUNNER_TEMP/chave"
           if git fetch -q origin chave-oficial 2> /dev/null; then
@@ -48,21 +61,26 @@ jobs:
           fi
           echo "ASTROGEMAS_CHAVE=$K" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
+        if: steps.nova.outputs.nova == 'true'
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.nova.outputs.nova == 'true'
         with: { gradle-version: '8.13' }
       - name: Monta o APK assinado
+        if: steps.nova.outputs.nova == 'true'
         run: gradle assembleRelease --no-daemon
         working-directory: android
       - name: Confere a assinatura
+        if: steps.nova.outputs.nova == 'true'
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk astrogemas.apk
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$BT/apksigner" verify --print-certs astrogemas.apk | grep -q "CN=Astrogemas"
       - name: Publica a versão
+        if: steps.nova.outputs.nova == 'true'
         run: |
           gh release create "$TAG" astrogemas.apk --target "$(git rev-parse HEAD)" --title "Astrogemas ${TAG#v}" --notes-file "novidades/$TAG.md" --latest
           echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/astrogemas.apk" >> "$GITHUB_STEP_SUMMARY"
       - name: Apaga a chave aberta
-        if: always()
+        if: always() && steps.nova.outputs.nova == 'true'
         run: rm -f "$RUNNER_TEMP/astrogemas.p12"

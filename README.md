@@ -47,7 +47,9 @@ Mesmo modelo do Cruzalume. As versões oficiais ficam em *Releases* do GitHub, s
 
 1. Aumente `versao` em `jogo/js/nucleo/config.js` (o Gradle tira dali o `versionName` e o `versionCode`).
 2. Escreva `novidades/vX.Y.Z.md`, uma linha por novidade começando com `-`.
-3. Junte as mudanças na `main` e, em *Actions > Publicar versão*, toque em *Run workflow*.
+3. Envie para a `main`. **A publicação é automática:** o fluxo *Publicar versão* roda a cada envio e, se essa versão ainda não existe em Releases, monta o APK assinado e publica. Se a versão já existe, ele não faz nada (então mudanças sem aumentar a versão não chegam ao app).
+
+Também dá para rodar à mão em *Actions > Publicar versão > Run workflow*.
 
 Antes da primeira publicação, crie o segredo `ASTROGEMAS_SENHA` (Settings > Secrets and variables > Actions) com uma senha longa (16 caracteres ou mais). A chave oficial é criada no próprio GitHub e guardada no ramo `chave-oficial`, trancada com essa senha. **Não apague esse ramo nem troque a senha**, senão versões novas não instalam por cima.
 
