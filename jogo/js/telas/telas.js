@@ -1,0 +1,163 @@
+/* Telas de início e mapa, e as janelas de antes da fase, ajustes e "como jogar". */
+(function (CC) {
+  'use strict';
+  const U = CC.ui, I = U.ICONES, A = CC.arte;
+  const icones = {};
+  const ic = (tipo, cor) => { const k = tipo + (cor || 0); if (!icones[k]) icones[k] = A.icone(tipo, cor, 96); return icones[k]; };
+
+  const PLURAIS = ['diamantes azuis', 'hexágonos rosa', 'luas douradas', 'triângulos verdes', 'orbes violeta', 'joias coral'];
+  const NOMES_ESP = { lh: 'Raio', lv: 'Raio', cometa: 'Cometa', bomba: 'Nova', prisma: 'Prisma' };
+  function textoObjetivo(o) {
+    switch (o.tipo) {
+      case 'pontos': return `Faça ${o.n.toLocaleString('pt-BR')} pontos`;
+      case 'cor': return `Junte ${o.n} ${PLURAIS[o.cor]}`;
+      case 'nuvem': return 'Limpe todas as nuvens';
+      case 'gelo': return 'Quebre todo o gelo';
+      case 'bloco': return 'Quebre todo o cristal bruto';
+      case 'estrela': return `Traga ${o.n} estrela${o.n > 1 ? 's' : ''} cadente${o.n > 1 ? 's' : ''} até embaixo`;
+    }
+    return '';
+  }
+  function iconeObjetivo(o) { return ic(o.tipo === 'cor' ? 'cor' : o.tipo, o.cor); }
+
+  const ENSINOS = {
+    troca: { titulo: 'Como jogar', texto: 'Arraste uma joia para trocar com a vizinha (ou toque numa e depois na outra). Junte 3 ou mais iguais em linha para estourar.', icones: [['cor', 0], ['cor', 0], ['cor', 0]] },
+    cor: { titulo: 'Juntar cores', texto: 'Estoure as joias da cor pedida. O contador no alto mostra quantas faltam.', icones: [['cor', 0]] },
+    especiais: { titulo: 'Joias especiais', especiais: true },
+    nuvem: { titulo: 'Nuvens', texto: 'Estoure as joias que estão em cima das nuvens para limpar o céu. A nuvem rosa tem duas camadas.', icones: [['nuvem']] },
+    estrela: { titulo: 'Estrelas cadentes', texto: 'Leve cada estrela cadente até a última casa da coluna. Ela não estoura: abra caminho embaixo dela.', icones: [['estrela']] },
+    gelo: { titulo: 'Gelo', texto: 'O gelo prende a joia. Use a joia presa numa combinação, ou acerte com um especial, para quebrar.', icones: [['gelo']] },
+    bloco: { titulo: 'Cristal bruto', texto: 'Ele ocupa a casa. Faça combinações ao lado dele ou use especiais. Depois de quebrado, nunca volta.', icones: [['bloco']] }
+  };
+  function tabelaEspeciais() {
+    const linhas = [
+      ['lh', 2, '4 em linha', 'Raio: limpa a linha ou a coluna'],
+      ['cometa', 3, 'Quadrado 2x2', 'Cometa: voa até um obstáculo'],
+      ['bomba', 1, 'Forma de L ou T', 'Nova: explode tudo em volta'],
+      ['prisma', 0, '5 em linha', 'Prisma: estoura uma cor inteira']
+    ];
+    return `<ul class="especiais">${linhas.map(([e, c, como, faz]) => `<li><img src="${ic(e, c)}" alt=""><div><b>${como}</b><span>${faz}</span></div></li>`).join('')}</ul>
+      <p class="nota">Troque dois especiais entre si para uma combinação ainda maior. Dois prismas limpam o tabuleiro inteiro.</p>`;
+  }
+  function ensinoHTML(k) {
+    const e = ENSINOS[k]; if (!e) return '';
+    return `<div class="ensino"><h3>${e.titulo}</h3>${e.especiais ? tabelaEspeciais() : `<div class="ens-icones">${e.icones.map(([t, c]) => `<img src="${ic(t, c)}" alt="">`).join('')}</div><p>${e.texto}</p>`}</div>`;
+  }
+
+  /* ---------- início ---------- */
+  U.registrar('inicio', {
+    montar(el) {
+      CC.ceu.mudarTema('aurora');
+      el.innerHTML = `<div class="inicio">
+        <div class="logo"><canvas id="logo-joias" width="320" height="170" aria-hidden="true"></canvas>
+          <h1>Astro<span class="h1b">gemas</span></h1><p class="slogan">Junte cristais e acenda o céu</p></div>
+        <button class="bt grande" id="jogar">Jogar</button>
+        <div class="linha-bts"><button class="bt-ic" id="como" aria-label="Como jogar">${I.ajuda}</button><button class="bt-ic" id="aj" aria-label="Ajustes">${I.ajustes}</button></div>
+        <p class="rodape">versão ${CC.config.versao} · sem anúncios e sem compras</p></div>`;
+      U.$('#jogar', el).onclick = () => { CC.som.iniciar(); CC.som.tocar('botao'); U.mostrar('mapa'); };
+      U.$('#como', el).onclick = () => { CC.som.iniciar(); CC.som.tocar('botao'); comoJogar(); };
+      U.$('#aj', el).onclick = () => { CC.som.iniciar(); CC.som.tocar('botao'); ajustes(); };
+      this.logo(U.$('#logo-joias', el));
+    },
+    logo(cv) {
+      const ctx = cv.getContext('2d'), d = Math.min(2, devicePixelRatio || 1); cv.width = 320 * d; cv.height = 170 * d;
+      let vivo = true; this.sair = () => { vivo = false; };
+      const quadro = (ms) => {
+        if (!vivo) return; requestAnimationFrame(quadro);
+        const t = ms / 1000; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, 320, 170);
+        const lista = [0, 1, 2, 3, 4, 5].map((k, i) => { const a = t * 0.5 + (i / 6) * Math.PI * 2; return { k, x: 160 + Math.cos(a) * 110, y: 85 + Math.sin(a) * 38, z: Math.sin(a) }; }).sort((a, b) => a.z - b.z);
+        for (const j of lista) A.desenharPeca(ctx, { cor: j.k, tipo: 'joia' }, j.x, j.y, 62 * (0.75 + 0.25 * (j.z + 1) / 2) , t, 1, 0.6 + 0.4 * (j.z + 1) / 2);
+        A.desenharPeca(ctx, { cor: -1, esp: 'prisma', tipo: 'joia' }, 160, 85, 78, t, 1 + Math.sin(t * 2) * 0.04, 1);
+      };
+      requestAnimationFrame(quadro);
+    },
+    voltar() { return false; }
+  });
+
+  /* ---------- mapa ---------- */
+  U.registrar('mapa', {
+    montar(el) {
+      const J = CC.jogador, atual = J.atual();
+      CC.ceu.mudarTema(CC.capitulos[CC.fases[atual - 1].capitulo].ceu);
+      const R = J.d.reforcos;
+      el.innerHTML = `<header class="topo-mapa"><button class="bt-ic" id="volta" aria-label="Voltar">${I.voltar}</button>
+        <div class="placar"><span class="est on">${I.estrela}</span><b>${J.totalEstrelas()}</b><small>/ ${CC.fases.length * 3}</small></div>
+        <div class="mini-ref"><span>${I.martelo}<b>${R.martelo}</b></span><span>${I.troca}<b>${R.troca}</b></span><span>${I.embaralhar}<b>${R.embaralhar}</b></span></div>
+        <button class="bt-ic" id="aj" aria-label="Ajustes">${I.ajustes}</button></header>
+        <div class="rolagem"><div class="mapa"></div></div>`;
+      U.$('#volta', el).onclick = () => { CC.som.tocar('botao'); U.mostrar('inicio'); };
+      U.$('#aj', el).onclick = () => { CC.som.tocar('botao'); ajustes(); };
+      const mapa = U.$('.mapa', el), PASSO = 96;
+      CC.capitulos.forEach((cap, ci) => {
+        const fases = CC.fases.filter((f) => f.capitulo === ci);
+        const sec = document.createElement('section'); sec.className = 'capitulo ceu-' + cap.ceu; sec.dataset.ceu = cap.ceu;
+        const alt = fases.length * PASSO + 40, pts = fases.map((f, i) => [50 + 30 * Math.sin(i * 1.15 + ci), 40 + i * PASSO]);
+        const d = pts.map(([x, y], i) => (i ? `S ${pts[i][0] + (pts[i - 1][0] - pts[i][0]) * 0.1} ${y - PASSO / 2} ${x} ${y}` : `M ${x} ${y}`)).join(' ');
+        sec.innerHTML = `<div class="cap-titulo"><small>Capítulo ${ci + 1}</small><h2>${cap.nome}</h2><p>${cap.descricao}</p></div>
+          <div class="trilha" style="height:${alt}px"><svg viewBox="0 0 100 ${alt}" preserveAspectRatio="none"><path d="${d}"/></svg>
+          ${fases.map((f, i) => {
+            const est = J.estrelas(f.n), livre = J.liberada(f.n), eAtual = f.n === atual && !J.fase(f.n);
+            const presente = J.temPresente(f.n) && !J.d.presentes[f.n];
+            return `<button class="no ${livre ? '' : 'trancado'} ${eAtual ? 'atual' : ''} ${f.dificil ? 'dificil' : ''} ${J.fase(f.n) ? 'feito' : ''}" data-n="${f.n}" style="left:${pts[i][0]}%;top:${pts[i][1]}px" aria-label="Fase ${f.n}${livre ? '' : ', trancada'}">
+              <span class="num">${livre ? f.n : I.cadeado}</span>${J.fase(f.n) ? `<span class="ests">${U.estrelasHTML(est)}</span>` : ''}
+              ${f.dificil ? '<span class="selo">Difícil</span>' : ''}${presente ? `<span class="pres" title="Presente ao concluir">${I.presente}</span>` : ''}</button>`;
+          }).join('')}</div>`;
+        mapa.appendChild(sec);
+      });
+      U.$$('.no', el).forEach((b) => (b.onclick = () => {
+        const n = +b.dataset.n; CC.som.tocar('botao');
+        if (!J.liberada(n)) { U.avisar('Conclua a fase anterior para liberar esta.'); return; }
+        preFase(n);
+      }));
+      const rol = U.$('.rolagem', el), alvo = U.$(`.no[data-n="${atual}"]`, el);
+      requestAnimationFrame(() => { if (alvo) rol.scrollTop = alvo.offsetTop + alvo.closest('.capitulo').offsetTop - rol.clientHeight / 2; });
+      const caps = U.$$('.capitulo', el);
+      rol.addEventListener('scroll', () => {
+        const meio = rol.scrollTop + rol.clientHeight / 2;
+        const c = caps.find((s) => s.offsetTop <= meio && s.offsetTop + s.offsetHeight > meio); if (c) CC.ceu.mudarTema(c.dataset.ceu);
+      }, { passive: true });
+    },
+    voltar() { U.mostrar('inicio'); return true; }
+  });
+
+  function preFase(n) {
+    const f = CC.fases[n - 1], J = CC.jogador, est = J.estrelas(n);
+    const ens = f.ensina && !J.d.vistos['ensino-' + f.ensina] ? ensinoHTML(f.ensina) : '';
+    const p = U.folha(`<div class="pre"><small class="cap">${CC.capitulos[f.capitulo].nome}</small>
+      <h2>Fase ${n}${f.dificil ? ' <span class="selo-txt">Difícil</span>' : ''}</h2>
+      <div class="ests grandes">${U.estrelasHTML(est)}</div>
+      <ul class="objs">${f.objetivos.map((o) => `<li><img src="${iconeObjetivo(o)}" alt=""><span>${textoObjetivo(o)}</span></li>`).join('')}</ul>
+      <p class="movs"><b>${f.movimentos}</b> movimentos</p>${ens}
+      ${J.temPresente(n) && !J.d.presentes[n] ? `<p class="presente-aviso">${I.presente} Ao concluir: +1 de cada reforço</p>` : ''}
+      <button class="bt grande" id="comecar">Jogar</button></div>`);
+    U.$('#comecar', p).onclick = () => {
+      CC.som.tocar('botao'); if (f.ensina) J.viu('ensino-' + f.ensina);
+      U.fecharFolha(); U.mostrar('partida', { n });
+    };
+  }
+
+  function ajustes() {
+    const J = CC.jogador, dentroDoApp = CC.atualizacao && CC.atualizacao.disponivel();
+    const linha = (k, nome) => `<label class="opcao"><span>${nome}</span><input type="checkbox" data-aj="${k}" ${J.ajuste(k) ? 'checked' : ''}><i></i></label>`;
+    const p = U.folha(`<h2>Ajustes</h2><div class="opcoes">${linha('som', 'Efeitos sonoros')}${linha('musica', 'Música')}${linha('vibrar', 'Vibração')}${linha('tremor', 'Tremor da tela nas explosões')}</div>
+      ${dentroDoApp ? '<button class="bt claro" id="procurar">Procurar versão nova</button>' : ''}
+      <button class="bt claro" id="apagar">Apagar progresso</button>
+      <p class="sobre">Astrogemas ${CC.config.versao}. Sem anúncios, sem compras e sem vidas: jogue quanto quiser.</p>`);
+    U.$$('[data-aj]', p).forEach((c) => (c.onchange = () => {
+      J.ajuste(c.dataset.aj, c.checked); CC.som.tocar('botao');
+      if (c.dataset.aj === 'musica') CC.som.musica(c.checked);
+    }));
+    if (dentroDoApp) U.$('#procurar', p).onclick = () => { U.fecharFolha(); CC.atualizacao.procurar(true); };
+    U.$('#apagar', p).onclick = () => {
+      const q = U.folha(`<h2>Apagar progresso?</h2><p>Todas as estrelas e fases concluídas somem deste aparelho. Isso não dá para desfazer.</p>
+        <div class="dupla"><button class="bt claro" data-fechar>Cancelar</button><button class="bt perigo" id="sim">Apagar</button></div>`);
+      U.$('#sim', q).onclick = () => { J.apagar(); U.fecharFolha(); U.avisar('Progresso apagado.'); U.mostrar('inicio'); };
+    };
+  }
+  function comoJogar() {
+    U.folha(`<h2>Como jogar</h2>${ensinoHTML('troca')}${ensinoHTML('especiais')}
+      <div class="ensino"><h3>Jogo justo</h3><p>Sem vidas e sem espera: perdeu, tenta de novo na hora. Nenhum obstáculo volta depois de quebrado. Se não houver jogada, o tabuleiro é embaralhado de graça. Depois de 3 derrotas seguidas na mesma fase, o céu oferece 5 movimentos extras. Os reforços só são gastos quando você vence: se perder, eles voltam.</p></div>`, { classe: 'longa' });
+  }
+
+  CC.telas = { textoObjetivo, iconeObjetivo, preFase, ajustes, comoJogar, ic, NOMES_ESP };
+})(globalThis.CC = globalThis.CC || {});

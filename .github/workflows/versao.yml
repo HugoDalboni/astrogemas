@@ -1,0 +1,68 @@
+# Publica uma versão nova do Astrogemas: APK assinado com a chave oficial, em Releases.
+# Como usar: aumente "versao" em jogo/js/nucleo/config.js, escreva novidades/vX.Y.Z.md,
+# e em Actions > "Publicar versão" toque em Run workflow (ou envie uma tag vX.Y.Z).
+# Precisa do segredo ASTROGEMAS_SENHA (Settings > Secrets and variables > Actions), com 16 caracteres ou mais.
+# Na primeira vez, a chave oficial é criada aqui e guardada no ramo "chave-oficial" (arquivo chave-oficial.p12.enc),
+# trancada com essa senha. Não apague esse ramo.
+name: Publicar versão
+on:
+  workflow_dispatch:
+  push: { tags: ['v*'] }
+permissions: { contents: write }
+concurrency: { group: publicar-versao, cancel-in-progress: false }
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      ASTROGEMAS_SENHA: ${{ secrets.ASTROGEMAS_SENHA }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Roda os testes
+        run: node --test testes/motor.test.js
+      - name: Confere senha, versão e novidades
+        run: |
+          V=$(grep -oP "versao: '\K[0-9]+\.[0-9]+\.[0-9]+" jogo/js/nucleo/config.js)
+          echo "TAG=v$V" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then echo "::error::A tag $GITHUB_REF_NAME não bate com versao $V do config.js."; exit 1; fi
+          if [ -z "$ASTROGEMAS_SENHA" ]; then echo "::error::Falta o segredo ASTROGEMAS_SENHA (Settings > Secrets and variables > Actions)."; exit 1; fi
+          if [ ${#ASTROGEMAS_SENHA} -lt 16 ]; then echo "::error::A senha do segredo ASTROGEMAS_SENHA precisa ter 16 caracteres ou mais."; exit 1; fi
+          if [ ! -f "novidades/v$V.md" ]; then echo "::error::Escreva novidades/v$V.md com o que mudou."; exit 1; fi
+          if gh release view "v$V" > /dev/null 2>&1; then echo "::error::A versão v$V já foi publicada. Aumente versao em jogo/js/nucleo/config.js."; exit 1; fi
+      - name: Prepara a chave oficial
+        run: |
+          K="$RUNNER_TEMP/astrogemas.p12"; E="$RUNNER_TEMP/chave"
+          if git fetch -q origin chave-oficial 2> /dev/null; then
+            git show FETCH_HEAD:chave-oficial.p12.enc > "$E.enc"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 1000000 -in "$E.enc" -out "$K" -pass env:ASTROGEMAS_SENHA
+          else
+            keytool -genkeypair -storetype PKCS12 -keystore "$K" -storepass:env ASTROGEMAS_SENHA -keypass:env ASTROGEMAS_SENHA \
+              -alias astrogemas -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Astrogemas"
+            mkdir -p "$E" && openssl enc -aes-256-cbc -pbkdf2 -iter 1000000 -salt -in "$K" -out "$E/chave-oficial.p12.enc" -pass env:ASTROGEMAS_SENHA
+            printf '%s\n' '# Chave oficial do Astrogemas' 'Trancada com o segredo ASTROGEMAS_SENHA. Não apague este ramo: sem ele, versões novas não instalam por cima.' > "$E/LEIAME.md"
+            cd "$E" && git init -q -b chave-oficial && git add . \
+              && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Chave oficial de assinatura, trancada com a senha dos segredos" \
+              && git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" chave-oficial
+          fi
+          echo "ASTROGEMAS_CHAVE=$K" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - name: Monta o APK assinado
+        run: gradle assembleRelease --no-daemon
+        working-directory: android
+      - name: Confere a assinatura
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk astrogemas.apk
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs astrogemas.apk | grep -q "CN=Astrogemas"
+      - name: Publica a versão
+        run: |
+          gh release create "$TAG" astrogemas.apk --target "$(git rev-parse HEAD)" --title "Astrogemas ${TAG#v}" --notes-file "novidades/$TAG.md" --latest
+          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/astrogemas.apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Apaga a chave aberta
+        if: always()
+        run: rm -f "$RUNNER_TEMP/astrogemas.p12"
