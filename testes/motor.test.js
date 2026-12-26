@@ -5,6 +5,8 @@ const path = require('path');
 const CC = require(path.join(__dirname, '../jogo/js/nucleo/motor.js'));
 try { require(path.join(__dirname, '../jogo/js/nucleo/calibragem.js')); } catch (e) { /* ainda não calibrado */ }
 require(path.join(__dirname, '../jogo/js/nucleo/fases.js'));
+require(path.join(__dirname, '../jogo/js/nucleo/config.js'));
+require(path.join(__dirname, '../jogo/js/nucleo/jogador.js'));
 const { Motor } = CC;
 
 function invariantes(m, onde) {
@@ -12,7 +14,7 @@ function invariantes(m, onde) {
   assert.ok(m.temJogada(), `${onde}: tabuleiro sem jogada`);
   const ids = new Set();
   m.cada((x) => { if (x.peca) { assert.ok(!ids.has(x.peca.id), `${onde}: peça repetida`); ids.add(x.peca.id); } if (x.bloco) assert.strictEqual(x.peca, null); });
-  for (const o of m.objetivos) assert.ok(o.feito <= (o.n || Infinity) + 50, `${onde}: objetivo passou muito do total`);
+  for (const o of m.objetivos) if (['nuvem', 'gelo', 'bloco'].includes(o.tipo)) assert.ok(o.feito <= o.n, `${onde}: objetivo passou do total`);
 }
 const fase = (mapa, extra) => Object.assign({ n: 0, mapa, cores: 5, movimentos: 30, objetivos: [{ tipo: 'pontos', n: 1e9 }], estrelas: [0, 1, 2] }, extra);
 function montar(m, linhas) {   // linhas de dígitos (cor) ou '.' (sorteada) para preparar um tabuleiro conhecido
@@ -118,4 +120,30 @@ test('tocar numa joia especial estoura e gasta um movimento; joia comum não', (
 
 test('toda fase tem objetivo concreto (nenhuma só de pontos)', () => {
   for (const f of CC.fases) assert.ok(f.objetivos.some((o) => o.tipo !== 'pontos'), `fase ${f.n}`);
+});
+
+test('arrastar especial para qualquer lado estoura no destino, mesmo sem trio', () => {
+  const m = new Motor(fase(Array(6).fill('......')), 33);
+  const mov = m.mov;
+  m.g[2][2].peca.esp = 'lv'; const id = m.g[2][2].peca.id;
+  const r = m.trocar(2, 2, 2, 3); assert.ok(r.ok, 'troca aceita');
+  assert.strictEqual(m.mov, mov - 1);
+  const exp = r.passos.find((p) => p.tipo === 'explosao');
+  assert.ok(exp.removidas.some((x) => x.id === id), 'a especial estourou');
+  assert.ok(exp.removidas.filter((x) => x.c === 3).length >= 5, 'raio vertical na coluna de destino');
+  invariantes(m, 'arrastar');
+});
+
+test('vidas: perde ao perder, volta com o tempo, presente enche', () => {
+  const salvo = {}; const cofre = { carregar: () => null, gravar: (d) => { salvo.d = d; return true; } };
+  const J = new CC.Jogador(cofre), t0 = 1e12, passo = CC.config.vidaMinutos * 60000;
+  assert.strictEqual(J.vidas(t0), 5);
+  J.perderVida(t0); J.perderVida(t0 + 1000);
+  assert.strictEqual(J.vidas(t0 + 2000), 3);
+  assert.strictEqual(J.vidas(t0 + passo + 10), 4);
+  assert.ok(J.proximaVida(t0 + passo + 10) <= passo);
+  assert.strictEqual(J.vidas(t0 + passo * 5), 5); assert.strictEqual(J.proximaVida(t0 + passo * 5), 0);
+  for (let i = 0; i < 7; i++) J.perderVida(t0 + passo * 6);
+  assert.strictEqual(J.vidas(t0 + passo * 6), 0);
+  J.vitoria(5, 1, 100); assert.strictEqual(J.vidas(), 5, 'presente enche as vidas');
 });

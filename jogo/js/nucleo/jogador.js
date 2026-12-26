@@ -1,8 +1,8 @@
-/* Progresso do jogador: estrelas por fase, reforços, derrotas seguidas e ajustes. Sem vidas e sem moedas. */
+/* Progresso do jogador: estrelas por fase, vidas, reforços, derrotas seguidas e ajustes. Sem moedas e sem compras. */
 (function (CC) {
   'use strict';
   const novo = () => ({
-    v: 1, fases: {}, reforcos: Object.assign({}, CC.config.reforcosIniciais), derrotas: {}, presentes: {},
+    v: 1, fases: {}, reforcos: Object.assign({}, CC.config.reforcosIniciais), derrotas: {}, presentes: {}, vidas: { n: CC.config.vidasMax, desde: 0 },
     ajustes: { som: true, musica: true, vibrar: true, tremor: true }, vistos: {}, visto: { atualizacao: 0 }
   });
   class Jogador {
@@ -28,10 +28,23 @@
       if (primeira && this.temPresente(n) && !this.d.presentes[n]) {
         presente = { martelo: 1, troca: 1, embaralhar: 1 };
         for (const k in presente) this.d.reforcos[k] = (this.d.reforcos[k] || 0) + presente[k];
-        this.d.presentes[n] = true;
+        this.d.presentes[n] = true; this.d.vidas = { n: CC.config.vidasMax, desde: 0 };   // presente também enche as vidas
       }
       this.salvar(); return presente;
     }
+    /* Vidas: perde uma ao perder a fase; cada uma volta sozinha depois de vidaMinutos. */
+    vidas(agora) {
+      const V = this.d.vidas, max = CC.config.vidasMax, passo = CC.config.vidaMinutos * 60000; agora = agora || Date.now();
+      if (V.n >= max) { V.n = max; return max; }
+      if (!V.desde || V.desde > agora) V.desde = agora;
+      const ganhas = Math.floor((agora - V.desde) / passo);
+      if (ganhas > 0) { V.n = Math.min(max, V.n + ganhas); V.desde = V.n >= max ? 0 : V.desde + ganhas * passo; this.salvar(); }
+      return V.n;
+    }
+    /* Milissegundos até a próxima vida (0 se estiver cheio). */
+    proximaVida(agora) { agora = agora || Date.now(); if (this.vidas(agora) >= CC.config.vidasMax) return 0; return this.d.vidas.desde + CC.config.vidaMinutos * 60000 - agora; }
+    perderVida(agora) { const n = this.vidas(agora); if (n <= 0) return 0; if (n >= CC.config.vidasMax) this.d.vidas.desde = agora || Date.now(); this.d.vidas.n = n - 1; this.salvar(); return n - 1; }
+    ganharVida(k, agora) { const n = this.vidas(agora); this.d.vidas.n = Math.min(CC.config.vidasMax, n + (k || 1)); if (this.d.vidas.n >= CC.config.vidasMax) this.d.vidas.desde = 0; this.salvar(); return this.d.vidas.n; }
     derrota(n) { this.d.derrotas[n] = (this.d.derrotas[n] || 0) + 1; this.salvar(); return this.d.derrotas[n]; }
     derrotasSeguidas(n) { return this.d.derrotas[n] || 0; }
     usar(k) { if ((this.d.reforcos[k] || 0) <= 0) return false; this.d.reforcos[k]--; this.salvar(); return true; }

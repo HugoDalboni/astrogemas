@@ -356,7 +356,8 @@
       const a = this.g[r1][c1].peca, b = this.g[r2][c2].peca;
       const combo = this.eCombo(a, b);
       this.trocarPecas(r1, c1, r2, c2);
-      if (!combo && !livre && !this.acharGrupos().length) { this.trocarPecas(r1, c1, r2, c2); return { ok: false, troca: [[r1, c1], [r2, c2]] }; }
+      const solta = !combo && (a.esp || b.esp);   // especial arrastada para qualquer lado: estoura no destino
+      if (!combo && !solta && !livre && !this.acharGrupos().length) { this.trocarPecas(r1, c1, r2, c2); return { ok: false, troca: [[r1, c1], [r2, c2]] }; }
       if (!livre) this.mov--;
       this.jogadas++;
       const passos = [{ tipo: 'troca', a: [r1, c1], b: [r2, c2] }];
@@ -367,6 +368,13 @@
         p.golpeadas.add(chave(r1, c1)); p.golpeadas.add(chave(r2, c2));
         this.contarEspecial((a.esp ? 1 : 0) + (b.esp ? 1 : 0));
         this.combinar(p, a, b, r2, c2);
+        this.rodarFila(p);
+        return { ok: true, passos: this.resolver(passos, null, p) };
+      }
+      if (solta) {
+        const p = this.novoPasso('explosao', 1);
+        if (a.esp) this.atingir(p, r2, c2);
+        if (b.esp) this.atingir(p, r1, c1);
         this.rodarFila(p);
         return { ok: true, passos: this.resolver(passos, null, p) };
       }
@@ -411,6 +419,7 @@
         if (!this.podeTrocar(r1, c1, r2, c2)) return;
         const a = this.g[r1][c1].peca, b = this.g[r2][c2].peca;
         if (this.eCombo(a, b)) { lista.push({ a: [r1, c1], b: [r2, c2], peso: 20 }); return; }
+        if (a.esp || b.esp) { lista.push({ a: [r1, c1], b: [r2, c2], peso: 8 }); return; }
         this.trocarPecas(r1, c1, r2, c2);
         const gr = this.acharGrupos(); let peso = 0;
         for (const g of gr) peso += g.cels.length + (g.esp ? 5 : 0);
@@ -425,7 +434,7 @@
         for (const [r2, c2] of [[r, c + 1], [r + 1, c]]) {
           if (!this.podeTrocar(r, c, r2, c2)) continue;
           const a = this.g[r][c].peca, b = this.g[r2][c2].peca;
-          if (this.eCombo(a, b)) return true;
+          if (this.eCombo(a, b) || a.esp || b.esp) return true;
           this.trocarPecas(r, c, r2, c2); const ok = this.acharGrupos().length > 0; this.trocarPecas(r, c, r2, c2);
           if (ok) return true;
         }
