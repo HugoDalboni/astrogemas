@@ -10,10 +10,19 @@
   };
   const TEXTOS_COMBO = ['', '', 'Brilhante!', 'Radiante!', 'Estelar!', 'Cósmico!', 'Supernova!'];
   const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ESPECIAIS = ['raio', 'onda', 'cometa', 'prisma', 'supernova'];
 
   class Vista {
     constructor(canvas, motor, eventos) {
       this.cv = canvas; this.ctx = canvas.getContext('2d'); this.m = motor; this.ev = eventos || {};
+      /* palco: canvas das joias + véu escuro + camada de luz (WebGL); a câmera (zoom e tremor) move o palco inteiro */
+      let palco = canvas.parentElement;
+      if (!palco.classList.contains('palco')) { const d = document.createElement('div'); d.className = 'palco'; palco.insertBefore(d, canvas); d.appendChild(canvas); palco = d; }
+      [...palco.children].forEach((x) => { if (x !== canvas) x.remove(); });
+      this.palco = palco; this.veu = document.createElement('div'); this.veu.className = 'veu'; palco.appendChild(this.veu);
+      const lc = document.createElement('canvas'); lc.className = 'luz'; palco.appendChild(lc);
+      this.luz = CC.Luz ? new CC.Luz(lc) : null; if (!this.luz || !this.luz.ok) { lc.remove(); this.luz = null; }
+      this.cam = { zoom: 1, alvo: 1, fx: 0, fy: 0 }; this.escuro = 0; this.alvoEscuro = 0; this.transf = '';
       this.sprites = new Map(); this.ids = []; this.anims = []; this.parts = []; this.textos = []; this.efeitos = [];
       this.tremor = 0; this.sel = null; this.dica = null; this.travado = false; this.modo = null; this.vivo = true; this.flash = 0;
       this.ultimoToque = performance.now();
@@ -22,11 +31,12 @@
       this.aoRedimensionar = () => this.medir(); addEventListener('resize', this.aoRedimensionar);
       requestAnimationFrame((t) => this.quadro(t));
     }
-    destruir() { this.vivo = false; removeEventListener('resize', this.aoRedimensionar); }
+    destruir() { this.vivo = false; removeEventListener('resize', this.aoRedimensionar); if (this.luz) this.luz.destruir(); this.palco.style.transform = ''; }
 
     medir() {
-      const pai = this.cv.parentElement, w = pai.clientWidth, h = pai.clientHeight;
+      const pai = this.palco.parentElement, w = pai.clientWidth, h = pai.clientHeight;
       this.dpr = Math.min(2.5, devicePixelRatio || 1);
+      if (this.luz) this.luz.medir(w, h, Math.min(2, this.dpr));
       this.cv.width = Math.round(w * this.dpr); this.cv.height = Math.round(h * this.dpr); this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
       const L = Math.floor(Math.min((w - 8) / this.m.W, (h - 8) / this.m.H));
       this.L = L; this.ox = Math.round((w - L * this.m.W) / 2); this.oy = Math.round((h - L * this.m.H) / 2);
@@ -87,6 +97,19 @@
       return new Promise((res) => { this.anims.push({ t0: performance.now(), dur, fn, e: e || ease.saida, res }); });
     }
     particulas(x, y, cor, n, forca, tipo) {
+      if (this.luz && tipo !== 'rocha') {   // brilho de verdade na camada de luz
+        const L = this.L;
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * TAU, v = (0.4 + Math.random()) * forca, t = tipo || (Math.random() < 0.35 ? 'faisca' : 'ponto');
+          const o = { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - forca * 0.2, vida: 0.45 + Math.random() * 0.5, cor, arrasto: 2.2 };
+          if (t === 'faisca') Object.assign(o, { forma: 'faisca', tam: L * (0.1 + Math.random() * 0.08) });
+          else if (t === 'caco') Object.assign(o, { forma: 'rastro', estica: 0.06, tam: L * 0.1, grav: L * 9 });
+          else if (t === 'brasa') Object.assign(o, { tam: L * 0.16, grav: -L * 3, arrasto: 1.2, vida: 0.9 });
+          else Object.assign(o, { forma: Math.random() < 0.5 ? 'rastro' : 'brilho', estica: 0.05, tam: L * (0.08 + Math.random() * 0.07) });
+          this.luz.emitir(o);
+        }
+        return;
+      }
       for (let i = 0; i < n; i++) {
         const a = Math.random() * TAU, v = (0.4 + Math.random()) * forca;
         this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - forca * 0.3, vida: 1, dec: 1.2 + Math.random() * 1.2, cor, tam: (0.05 + Math.random() * 0.07) * this.L, tipo: tipo || (Math.random() < 0.35 ? 'faisca' : 'ponto') });
@@ -132,7 +155,9 @@
     async animExplosao(p) {
       if (p.bonus) { if (this.ev.aoBonus) this.ev.aoBonus(p.bonus); }
       const grande = p.efeitos.some((e) => e.tipo === 'supernova' || e.tipo === 'prisma' || (e.tipo === 'onda' && e.raio > 2));
-      if (grande) { CC.som.vibrar(40); await espera(70); }   // pequena pausa antes do estouro grande
+      if (this.luz && p.efeitos.some((e) => ESPECIAIS.includes(e.tipo)) && (p.cascata <= 1 || p.bonus)) await this.carga(p);
+      else if (grande) { CC.som.vibrar(40); await espera(70); }   // pequena pausa antes do estouro grande
+      if (this.luz) for (const e of p.efeitos) this.coreografia(e);
       for (const c of p.convertidas) { const s = this.sprites.get(c.id); if (s) { s.pc.esp = c.esp; this.particulas(this.px(s.x), this.py(s.y), '#ffffff', 6, this.L * 3); } }
       if (p.convertidas.length) { CC.som.tocar('criar'); await espera(p.bonus ? 220 : 260); }   // deixa ver o especial surgir antes de estourar
       const sons = new Set();
@@ -187,6 +212,7 @@
         }
       }));
       await Promise.all(sumir.concat(camadasProm));
+      this.soltarCamera();
       if (soma[2] && p.pontos) this.texto(this.px(soma[0] / soma[2]), this.py(soma[1] / soma[2]), '+' + p.pontos, '#ffe58a');
       if (p.cascata >= 2) {
         const tx = TEXTOS_COMBO[Math.min(TEXTOS_COMBO.length - 1, p.cascata)];
@@ -247,9 +273,121 @@
       for (const o of ini) { o.s.rot = 0; this.ids[o.q.para[0]][o.q.para[1]] = o.q.id; }
     }
 
+    /* ---------- câmera e coreografias dos especiais (camada de luz) ---------- */
+    focar(x, y, zoom, escuro) { this.cam.fx = x; this.cam.fy = y; this.cam.alvo = Math.max(this.cam.alvo, zoom); this.alvoEscuro = Math.max(this.alvoEscuro, escuro); }
+    soltarCamera() { this.cam.alvo = 1; this.alvoEscuro = 0; }
+    camera(dt) {
+      const c = this.cam; c.zoom += (c.alvo - c.zoom) * Math.min(1, dt * 7); this.escuro += (this.alvoEscuro - this.escuro) * Math.min(1, dt * 6);
+      if (this.tremor > 0.2) this.tremor *= Math.pow(0.02, dt); else this.tremor = 0;
+      const tx = (Math.random() - 0.5) * this.tremor, ty = (Math.random() - 0.5) * this.tremor;
+      const mx = this.palco.clientWidth / 2, my = this.palco.clientHeight / 2;
+      const t = Math.abs(c.zoom - 1) < 0.002 && !this.tremor ? '' : `translate(${(-(c.fx - mx) * (c.zoom - 1) + tx).toFixed(1)}px, ${(-(c.fy - my) * (c.zoom - 1) + ty).toFixed(1)}px) scale(${c.zoom.toFixed(4)})`;
+      if (t !== this.transf) { this.transf = t; this.palco.style.transform = t; }
+      const v = this.escuro > 0.01 ? `rgba(4,2,22,${this.escuro.toFixed(3)})` : '';
+      if (v !== this.veuCor) { this.veuCor = v; this.veu.style.background = v; }
+    }
+    /* antes de estourar: a joia especial junta energia (cada tema do seu jeito) */
+    async carga(p) {
+      const L = this.L, luz = this.luz, ord = ['supernova', 'prisma', 'onda', 'cometa', 'raio'];
+      const e = ord.map((t) => p.efeitos.find((x) => x.tipo === t)).find(Boolean); if (!e) return;
+      const r = e.de ? e.de[0] : e.r, c = e.de ? e.de[1] : e.c, x = this.px(c), y = this.py(r);
+      const rm = p.removidas.find((q) => q.r === r && q.c === c && q.esp), s = rm && this.sprites.get(rm.id), j = A.JOIAS[e.cor] || { base: '#ffffff', claro: '#ffffff' };
+      const dur = { supernova: 650, prisma: 520, onda: 560, cometa: 420, raio: 380 }[e.tipo];
+      this.focar(x, y, e.tipo === 'raio' ? 1.05 : 1.08, e.tipo === 'raio' ? 0.3 : e.tipo === 'cometa' ? 0.28 : 0.45);
+      CC.som.vibrar(20);
+      if (e.tipo === 'raio') {
+        for (let i = 0; i < 34; i++) { const a = Math.random() * TAU, d = L * (2 + Math.random() * 1.5); luz.emitir({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d * 2.4, vy: -Math.sin(a) * d * 2.4, vida: 0.42, tam: L * 0.1, cor: j.claro, forma: 'rastro', estica: 0.06, atraso: Math.random() * dur / 1400 }); }
+        luz.clarao(x, y, L * 1.4, j.base, dur / 1000 + 0.2, 0.7);
+      } else if (e.tipo === 'onda') {
+        for (let i = 0; i < 40; i++) { const a = Math.random() * TAU, d = L * (0.5 + Math.random()); luz.emitir({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vy: -L * (1 + Math.random()), vida: 0.8, tam: L * 0.14, cor: Math.random() < 0.5 ? '#ffb347' : '#ff7a2a', arrasto: 0.5, atraso: Math.random() * dur / 1000 }); }
+        luz.emitir({ x, y, vida: dur / 1000 + 0.15, tam: L, cresce: L * 2.5, cor: '#ffcf5a', alfa: 0.7 });
+      } else if (e.tipo === 'cometa') {
+        for (let i = 0; i < 14; i++) luz.emitir({ x: x + (Math.random() - 0.5) * L, y: y + L * 0.4, vx: (Math.random() - 0.5) * L * 2, vy: -L * Math.random(), vida: 0.8, tam: L * 0.35, cor: '#8f84a8', alfa: 0.4, arrasto: 2 });
+      } else {   // buraco negro e supernova: poeira entrando em espiral
+        for (let i = 0; i < 70; i++) {
+          const a = Math.random() * TAU, d = L * (1.5 + Math.random() * 2.5);
+          luz.emitir({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vida: 0.9, tam: L * 0.08, cor: Math.random() < 0.5 ? '#c79bff' : '#ff9ad5', forma: 'rastro', estica: 0.05, atraso: Math.random() * dur / 1000,
+            segue: (q) => { const dx = x - q.x, dy = y - q.y, dd = Math.hypot(dx, dy) + 1; q.vx = (dx / dd) * L * 2.5 - (dy / dd) * L * 5; q.vy = (dy / dd) * L * 2.5 + (dx / dd) * L * 5; if (dd < L * 0.3) q.t = q.vida; } });
+        }
+      }
+      const es0 = s ? s.es : 1;
+      await this.tween(dur, (q) => {
+        this.tremor = Math.max(this.tremor, e.tipo === 'onda' || e.tipo === 'supernova' ? q * 3 : 0.5);
+        if (!s) return;
+        if (e.tipo === 'cometa') { s.y = r - q * 0.3 + Math.sin(q * 50) * 0.03; s.es = es0 * (1 + q * 0.3); }
+        else s.es = es0 * (1 + q * (e.tipo === 'raio' ? 0.3 : 0.7) + Math.sin(q * 40) * 0.04);
+      }, (q) => q * q);
+    }
+    /* o estouro de cada especial */
+    coreografia(e) {
+      const L = this.L, luz = this.luz, j = A.JOIAS[e.cor] || { base: '#cfd8ff', claro: '#ffffff' };
+      if (e.tipo === 'raio') {   // duas estrelas cadentes cruzam a linha
+        const x = this.px(e.c), y = this.py(e.r), vel = L / 0.06, h = e.dir === 'h';
+        luz.clarao(x, y, L * 2, '#ffffff', 0.35, 0.7); this.tremer(6);
+        luz.emitir({ x, y, vx: h ? 1 : 0, vy: h ? 0 : 1, vida: 1, tam: L * 0.75, cor: j.base, forma: 'rastro', estica: L * (h ? this.m.W : this.m.H) * 0.6, alfa: 0.5 });
+        for (const s of [-1, 1]) {
+          const vida = (L * Math.max(this.m.W, this.m.H)) / vel + 0.15;
+          const cab = luz.emitir({ x, y, vx: h ? s * vel : 0, vy: h ? 0 : s * vel, vida, tam: L * 0.5, cor: '#ffffff', forma: 'faisca' });
+          const aura = luz.emitir({ x, y, vx: h ? s * vel : 0, vy: h ? 0 : s * vel, vida, tam: L * 1, cor: j.base, alfa: 0.8 });
+          if (!cab) continue; void aura;
+          cab.segue = (q) => {
+            for (let i = 0; i < 2; i++) luz.emitir({ x: q.x - (h ? s * Math.random() * L * 0.4 : (Math.random() - 0.5) * L * 0.25), y: q.y - (h ? (Math.random() - 0.5) * L * 0.25 : s * Math.random() * L * 0.4), vx: h ? -s * vel * 0.08 : (Math.random() - 0.5) * L, vy: h ? (Math.random() - 0.5) * L : -s * vel * 0.08, vida: 0.5, tam: L * 0.3, cor: Math.random() < 0.5 ? j.base : j.claro, forma: 'rastro', estica: 0.25 });
+            if (Math.random() < 0.5) luz.emitir({ x: q.x, y: q.y, vx: (Math.random() - 0.5) * L * 3, vy: (Math.random() - 0.5) * L * 3, vida: 1, tam: L * 0.1, cor: '#ffffff', forma: 'faisca', arrasto: 1.5 });
+          };
+        }
+      } else if (e.tipo === 'onda') {   // explosão solar
+        const x = this.px(e.c), y = this.py(e.r), R = e.raio + 1;
+        this.tremer(14); this.flash = 0.25; this.focar(x, y, 1.12, 0.45);
+        luz.clarao(x, y, L * 1.6 * R, '#ffe7b0', 0.5, 0.6); luz.clarao(x, y, L * 1.5 * R, '#ff7a2a', 1.1, 0.5);
+        luz.anel(x, y, L * 2.1 * R, '#ffe3a0', 0.55); luz.anel(x, y, L * 3.2 * R, '#ff8a3d', 0.9, { atraso: 0.08 }); luz.anel(x, y, L * 1.4 * R, '#ffffff', 0.35);
+        for (let i = 0; i < 70; i++) { const a = (i / 70) * TAU, v = L * (4 + Math.random() * 5) * R / 2; luz.emitir({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 0.5 + Math.random() * 0.5, tam: L * (0.16 + Math.random() * 0.16), cor: i % 3 ? '#ffb347' : '#fff2c0', forma: 'rastro', estica: 0.06, arrasto: 2.5 }); }
+        for (let i = 0; i < 26; i++) { const a = Math.random() * TAU, v = L * (1 + Math.random() * 2) * R / 2; luz.emitir({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 1.2 + Math.random() * 0.6, tam: L * (0.4 + Math.random() * 0.4), cor: Math.random() < 0.5 ? '#ff6a2a' : '#ffb347', arrasto: 2, grav: -L * 2, alfa: 0.3 }); }
+        espera(700).then(() => { for (let i = 0; i < 18; i++) luz.emitir({ x: x + (Math.random() - 0.5) * L * 4, y: y + (Math.random() - 0.5) * L * 4, vx: (Math.random() - 0.5) * L, vy: -L * (0.6 + Math.random()), vida: 1.4, tam: L * 0.08, cor: '#ffcf7a' }); });
+      } else if (e.tipo === 'cometa') {   // o impacto do asteroide (a queda é desenhada no 2D com rastro de luz)
+        const x = this.px(e.para[1]), y = this.py(e.para[0]);
+        this.focar(x, y, 1.06, 0.35);
+        espera(540).then(() => {
+          this.tremer(16); this.flash = 0.2;
+          luz.clarao(x, y, L * 2.6, '#fff1d0', 0.45, 0.65); luz.clarao(x, y, L * 2.2, '#ff7a2a', 1, 0.55);
+          luz.anel(x, y, L * 3.2, '#ffd8a0', 0.5); luz.anel(x, y, L * 2, '#c9b8e8', 0.8, { atraso: 0.05 });
+          luz.explosao(x, y, '#a99ff0', 18, L * 9, { forma: 'faisca', grav: L * 12 }); luz.explosao(x, y, j.base, 22, L * 8);
+          for (let i = 0; i < 14; i++) { const a = Math.random() * TAU, v = L * (1 + Math.random() * 2); luz.emitir({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 1.3, tam: L * 0.6, cor: '#6d6385', alfa: 0.28, arrasto: 1.5, cresce: L }); }
+        });
+      } else if (e.tipo === 'prisma') {   // buraco negro: espiral, sucção e estouro de luz no fim
+        const x = this.px(e.c), y = this.py(e.r);
+        this.focar(x, y, 1.1, 0.6); this.tremer(4);
+        for (const [r, c] of e.alvos || []) {
+          const x0 = this.px(c), y0 = this.py(r);
+          luz.emitir({ x: x0, y: y0, vida: 0.6, tam: L * 0.22, cor: (A.JOIAS[e.cor] || j).base, forma: 'rastro', estica: 0.12, segue: (q) => { const dx = x - q.x, dy = y - q.y, dd = Math.hypot(dx, dy) + 1; q.vx = (dx / dd) * L * 6 - (dy / dd) * L * 6; q.vy = (dy / dd) * L * 6 + (dx / dd) * L * 6; if (dd < L * 0.3) q.t = q.vida; } });
+        }
+        espera(620).then(() => {
+          this.tremer(12); this.flash = 0.3;
+          luz.clarao(x, y, L * 3.5, '#ffffff', 0.5, 0.65); luz.clarao(x, y, L * 3, '#c79bff', 1.2, 0.55);
+          luz.anel(x, y, L * 5, '#ffd6ff', 0.7); luz.anel(x, y, L * 3.4, '#9a72ff', 0.5, { atraso: 0.06 });
+          luz.explosao(x, y, (A.JOIAS[e.cor] || j).base, 40, L * 11, { vida: 0.9 }); luz.explosao(x, y, '#ffffff', 20, L * 9, { forma: 'faisca' });
+        });
+      } else if (e.tipo === 'supernova') {
+        const x = this.px(e.c), y = this.py(e.r);
+        this.focar(x, y, 1.14, 0.6); this.tremer(18);
+        luz.clarao(x, y, L * 5, '#ffffff', 0.7, 0.7); luz.clarao(x, y, L * 5, '#ff9ad5', 1.4, 0.5);
+        luz.anel(x, y, L * 9, '#ffffff', 0.9); luz.anel(x, y, L * 7, '#c79bff', 1.2, { atraso: 0.1 }); luz.anel(x, y, L * 5, '#7fd8ff', 0.8, { atraso: 0.2 });
+        luz.explosao(x, y, '#ffffff', 60, L * 14, { forma: 'faisca', vida: 1.2 }); luz.explosao(x, y, '#ff9ad5', 60, L * 12, { vida: 1.1 });
+      }
+    }
+    /* vitória: fogos de luz sobre o tabuleiro */
+    fogos(n) {
+      if (!this.luz) return;
+      const L = this.L, cores = A.JOIAS.map((j) => j.base);
+      for (let i = 0; i < (n || 6); i++) espera(i * 260).then(() => {
+        const x = this.ox + L * (1 + Math.random() * (this.m.W - 2)), y = this.oy + L * (1 + Math.random() * (this.m.H - 3)), k = cores[i % cores.length];
+        this.luz.clarao(x, y, L * 1.6, k, 0.6, 0.6); this.luz.anel(x, y, L * 2.2, k, 0.6);
+        this.luz.explosao(x, y, k, 30, L * 8, { grav: L * 3, vida: 1.1 }); this.luz.explosao(x, y, '#ffffff', 10, L * 6, { forma: 'faisca', grav: L * 3 });
+      });
+    }
+
     /* ---------- toques ---------- */
     celula(ev) {
-      const b = this.cv.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
+      const b = this.cv.getBoundingClientRect(), k = this.cv.clientWidth / (b.width || 1), x = (ev.clientX - b.left) * k, y = (ev.clientY - b.top) * k;   // desfaz o zoom da câmera
       const c = Math.floor((x - this.ox) / this.L), r = Math.floor((y - this.oy) / this.L);
       return this.m.casa(r, c) ? [r, c] : null;
     }
@@ -300,7 +438,7 @@
     desenhar(t, dt) {
       const ctx = this.ctx, L = this.L, m = this.m;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, this.cv.width, this.cv.height);
-      if (this.tremor > 0.2) { ctx.translate((Math.random() - 0.5) * this.tremor, (Math.random() - 0.5) * this.tremor); this.tremor *= Math.pow(0.02, dt); } else this.tremor = 0;
+      this.camera(dt);
       if (!this.fundoTab) this.pintarFundoTab();
       ctx.drawImage(this.fundoTab, 0, 0, this.cv.width / this.dpr, this.cv.height / this.dpr);
       for (let r = 0; r < m.H; r++) for (let c = 0; c < m.W; c++) { const k = this.camadas[r][c]; if (k && k.nuvem) A.obstaculo(ctx, 'nuvem', this.px(c), this.py(r), L * 0.98, k.nuvem, this.dpr); }
@@ -332,13 +470,15 @@
       this.desenharEfeitos(ctx, dt);
       this.desenharParticulas(ctx, dt);
       this.desenharTextos(ctx, dt);
-      if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${this.flash * 0.8})`; ctx.fillRect(-50, -50, this.cv.width, this.cv.height); this.flash -= dt * 1.8; }
+      if (this.flash > 0) { ctx.fillStyle = `rgba(255,250,235,${this.flash * 0.8})`; ctx.fillRect(-50, -50, this.cv.width, this.cv.height); this.flash -= dt * 1.8; }
+      if (this.luz) this.luz.quadro(dt);
     }
     desenharEfeitos(ctx, dt) {
       const L = this.L;
       for (const e of this.efeitos) {
         e.vida -= dt * ({ prisma: 1.4, supernova: 1.0, raio: 1.05, onda: 1.05, cometa: 1.15, tesouro: 1.1, martelo: 2.6 }[e.tipo] || 3.2);
         const v = Math.max(0, e.vida);
+        if (this.luz && (e.tipo === 'raio' || e.tipo === 'onda' || e.tipo === 'supernova')) continue;   // a camada de luz desenha estes
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         if (e.tipo === 'raio') {   // estrela cadente: duas estrelas saem da joia e cruzam a linha deixando um rastro
           const j = A.JOIAS[e.cor] || { base: '#bfe8ff', claro: '#ffffff', escuro: '#5aa0ff' }, q = 1 - v, alc = Math.min(1, q / 0.62);
@@ -383,7 +523,11 @@
           const pt = (k) => [(1 - k) * (1 - k) * x0 + 2 * (1 - k) * k * mx + k * k * x1, (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * my + k * k * y1];
           if (voo < 1) {
             const k0 = Math.max(0, voo - 0.3);
-            for (let k = k0; k < voo; k += 0.02) {   // rastro de fogo
+            if (this.luz) {   // rastro de fogo e fumaça na camada de luz
+              const [hx, hy] = pt(voo), [ax, ay] = pt(Math.max(0, voo - 0.05)), ang = Math.atan2(hy - ay, hx - ax);
+              for (let i = 0; i < 4; i++) this.luz.emitir({ x: hx + (Math.random() - 0.5) * L * 0.3, y: hy + (Math.random() - 0.5) * L * 0.3, vx: -Math.cos(ang) * L * 5 + (Math.random() - 0.5) * L, vy: -Math.sin(ang) * L * 5 + (Math.random() - 0.5) * L, vida: 0.4, tam: L * (0.3 + Math.random() * 0.3), cor: i % 3 === 0 ? '#fff1c0' : i % 3 === 1 ? '#ffb347' : '#ff5a1f', alfa: 0.8, forma: 'rastro', estica: 0.12, arrasto: 1.2 });
+              this.luz.emitir({ x: hx, y: hy, vida: 0.06, tam: L * 1.1, cor: '#ff9a3c', alfa: 0.5 });
+            } else for (let k = k0; k < voo; k += 0.02) {   // rastro de fogo
               const [x, y] = pt(k), f = (k - k0) / (voo - k0 + 0.001);
               ctx.fillStyle = `rgba(255,${120 + f * 120},${40 + f * 60},${0.55 * f})`; ctx.beginPath(); ctx.arc(x, y, L * (0.08 + 0.22 * f), 0, TAU); ctx.fill();
             }

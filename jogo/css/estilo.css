@@ -189,3 +189,6 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 800; margin: 0; letter-spa
 .nave.voando .chama { height: 40px; }
 @keyframes flutua { 50% { margin-top: -6px; } }
 @keyframes chama-nave { from { transform: rotate(20deg) scaleY(.8); opacity: .85; } to { transform: rotate(20deg) scaleY(1.15); opacity: 1; } }
+.palco { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+.palco .veu { position: absolute; inset: 0; pointer-events: none; }
+.palco canvas.luz { pointer-events: none; }

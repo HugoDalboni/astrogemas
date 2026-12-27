@@ -79,3 +79,9 @@ O repositório precisa ser **público** para o app conseguir ver as versões sem
 `jogo/js/nucleo/gerador.js` cria capítulos de 10 fases conforme o jogador avança, sempre um capítulo à frente. A semente é o número da fase, então a fase 57 é igual para todo mundo. Regras: uma meta por fase; cada capítulo passa pelos 7 tipos de meta e nunca repete o tipo da fase anterior; mapas simétricos; linha de cima sempre livre e no máximo 5 casas fixas por linha; sem buracos no meio em fase de bichinhos; nada que volte ou se espalhe; dificuldade sobe aos poucos e a cada 10 fases vem uma difícil.
 
 Movimentos e estrelas das fases 31 a 230 vêm de `calibragem-geradas.js`, feito com o robô por `node testes/calibrar-geradas.js 230 12`. Depois da 230, uma conta tirada desses testes estima os movimentos. Se mudar o gerador, rode a calibragem de novo.
+
+## Camada de luz (efeitos)
+
+`jogo/js/telas/luz.js` desenha os brilhos em WebGL por cima do tabuleiro: partículas que se somam sem estourar no branco (brilho, faísca, anel e rastro). As joias continuam no canvas 2D (`arte.js`). Em `tabuleiro.js`, `carga()` faz a joia especial juntar energia e `coreografia()` monta o estouro de cada especial; a câmera (zoom, tremor e véu escuro) move o palco inteiro. Sem WebGL, a camada não aparece e o jogo segue igual.
+
+A pasta `previa/` tem a página de prévia dos especiais usada para aprovar o visual.

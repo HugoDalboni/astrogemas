@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Astrogemas: prévia dos especiais</title>
+<style>
+  html, body { margin: 0; height: 100%; background: radial-gradient(circle at 50% 0%, #2a1f6e, #0b0a2a 60%, #05040f); color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+  .tudo { display: flex; flex-direction: column; height: 100%; max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 18px; text-align: center; margin: 14px 0 2px; letter-spacing: .5px; } p.sub { text-align: center; margin: 0 0 8px; color: #b9b2e6; font-size: 13px; }
+  .moldura { position: relative; flex: 1; overflow: hidden; }
+  #palco { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+  #palco canvas { position: absolute; inset: 0; }
+  #luz { pointer-events: none; }
+  #veu { position: absolute; inset: 0; pointer-events: none; }
+  .bts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px 20px; }
+  button { font: 700 15px system-ui; color: #2a1600; padding: 14px 10px; border: 0; border-radius: 16px; background: linear-gradient(#ffe08a, #ffb83d); box-shadow: 0 4px 0 #b36b00; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b36b00; }
+  body.rodando button { opacity: .5; }
+  #aviso { text-align: center; color: #ffb3b3; font-size: 13px; }
+</style></head>
+<body><div class="tudo">
+  <h1>Prévia: especiais épicos</h1><p class="sub">Toque num botão para ver cada especial</p>
+  <div class="moldura"><div id="palco"><canvas id="tab"></canvas><div id="veu"></div><canvas id="luz"></canvas></div></div>
+  <p id="aviso" hidden>Este aparelho não tem WebGL: os brilhos não aparecem.</p>
+  <div class="bts"><button data-esp="estrela">Estrela cadente</button><button data-esp="sol">Sol</button><button data-esp="asteroide">Asteroide</button><button data-esp="buraco">Buraco negro</button></div>
+</div>
+<script src="js/arte.js"></script><script src="js/luz.js"></script><script src="previa.js"></script>
+</body></html>

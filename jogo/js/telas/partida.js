@@ -124,7 +124,7 @@
     async vitoria() {
       const v = this.vista;
       CC.som.tocar('vitoria'); CC.som.vibrar([30, 40, 30]);
-      v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Fase concluída!', '#ffe58a', true);
+      v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Fase concluída!', '#ffe58a', true); v.fogos(6);
       await new Promise((r) => setTimeout(r, 900));
       if (this.m.mov > 0) {
         v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Movimentos viram especiais!', '#bfe8ff', true);
