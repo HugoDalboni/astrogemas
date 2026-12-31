@@ -207,3 +207,15 @@ test('fases geradas: sempre as mesmas, uma meta, sem repetir tipo seguido, tabul
     const m = new Motor(f, 11); assert.ok(m.temJogada(), `fase ${f.n} sem jogada`); assert.ok(m.objetivos[0].n > 0, `fase ${f.n} meta vazia`);
   }
 });
+
+test('no fim da fase todos os especiais estouram e os pontos contam', () => {
+  for (let s = 1; s <= 15; s++) {
+    const m = new Motor(fase(['........', '........', '........', '........', '........', '........', '........', '........'], { movimentos: 12 }), s * 31);
+    let k = 0; const tipos = ['lh', 'lv', 'bomba', 'cometa', 'prisma'];
+    m.cada((x) => { if (x.peca && x.peca.tipo === 'joia' && k < 8 && m.sorte.int(6) === 0) { x.peca.esp = tipos[k % 5]; if (x.peca.esp === 'prisma') x.peca.cor = -1; k++; } });
+    const antes = m.pontos; m.bonusFinal();
+    assert.strictEqual(m.especiaisNoTabuleiro().length, 0, `semente ${s}: sobrou especial`);
+    assert.strictEqual(m.mov, 0); assert.ok(m.pontos > antes);
+    invariantes(m, `faxina ${s}`);
+  }
+});

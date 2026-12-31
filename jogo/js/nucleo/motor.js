@@ -499,8 +499,17 @@
         this.ganhar(p, this.mov * PONTOS.sobra); this.mov = 0;
         this.rodarFila(p); this.resolver(passos, null, p);
       }
+      /* faxina final: todo especial que sobrou no tabuleiro (inclusive os das cascatas) estoura, um a um, até não restar nenhum */
+      for (let volta = 0; volta < 80; volta++) {
+        const esp = this.especiaisNoTabuleiro(); if (!esp.length) break;
+        const [r, c] = this.sorte.um(esp);
+        const p = this.novoPasso('explosao', 1); p.bonus = { r, c, resta: 0, faxina: esp.length };
+        this.atingir(p, r, c); this.rodarFila(p);
+        this.resolver(passos, null, p);
+      }
       return passos;
     }
+    especiaisNoTabuleiro() { const l = []; this.cada((x, r, c) => { if (this.movel(x) && x.peca.esp) l.push([r, c]); }); return l; }
 
     /* Estrelas da fase: 1 por vencer, 2 e 3 pela pontuação. */
     estrelas() {

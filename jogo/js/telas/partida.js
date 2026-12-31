@@ -126,8 +126,8 @@
       CC.som.tocar('vitoria'); CC.som.vibrar([30, 40, 30]);
       v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Fase concluída!', '#ffe58a', true); v.fogos(6);
       await new Promise((r) => setTimeout(r, 900));
-      if (this.m.mov > 0) {
-        v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, 'Movimentos viram especiais!', '#bfe8ff', true);
+      if (this.m.mov > 0 || this.m.especiaisNoTabuleiro().length) {
+        v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, this.m.mov > 0 ? 'Movimentos viram especiais!' : 'Estourando os especiais!', '#bfe8ff', true);
         const passos = this.m.bonusFinal(); await v.animar(passos); this.hud();
       }
       if (CC.gerador) CC.gerador.garantir(this.n + 10);   // abre o próximo capítulo gerado

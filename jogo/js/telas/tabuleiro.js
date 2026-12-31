@@ -155,7 +155,7 @@
     async animExplosao(p) {
       if (p.bonus) { if (this.ev.aoBonus) this.ev.aoBonus(p.bonus); }
       const grande = p.efeitos.some((e) => e.tipo === 'supernova' || e.tipo === 'prisma' || (e.tipo === 'onda' && e.raio > 2));
-      if (this.luz && p.efeitos.some((e) => ESPECIAIS.includes(e.tipo)) && (p.cascata <= 1 || p.bonus)) await this.carga(p);
+      if (this.luz && p.efeitos.some((e) => ESPECIAIS.includes(e.tipo)) && (p.cascata <= 1 || p.bonus)) await this.carga(p, p.bonus && p.bonus.faxina ? 0.55 : 1);
       else if (grande) { CC.som.vibrar(40); await espera(70); }   // pequena pausa antes do estouro grande
       if (this.luz) for (const e of p.efeitos) this.coreografia(e);
       for (const c of p.convertidas) { const s = this.sprites.get(c.id); if (s) { s.pc.esp = c.esp; this.particulas(this.px(s.x), this.py(s.y), '#ffffff', 6, this.L * 3); } }
@@ -287,12 +287,12 @@
       if (v !== this.veuCor) { this.veuCor = v; this.veu.style.background = v; }
     }
     /* antes de estourar: a joia especial junta energia (cada tema do seu jeito) */
-    async carga(p) {
+    async carga(p, ritmo) {
       const L = this.L, luz = this.luz, ord = ['supernova', 'prisma', 'onda', 'cometa', 'raio'];
       const e = ord.map((t) => p.efeitos.find((x) => x.tipo === t)).find(Boolean); if (!e) return;
       const r = e.de ? e.de[0] : e.r, c = e.de ? e.de[1] : e.c, x = this.px(c), y = this.py(r);
       const rm = p.removidas.find((q) => q.r === r && q.c === c && q.esp), s = rm && this.sprites.get(rm.id), j = A.JOIAS[e.cor] || { base: '#ffffff', claro: '#ffffff' };
-      const dur = { supernova: 650, prisma: 520, onda: 560, cometa: 420, raio: 380 }[e.tipo];
+      const dur = { supernova: 650, prisma: 520, onda: 560, cometa: 420, raio: 380 }[e.tipo] * (ritmo || 1);   // na faxina final a carga é mais curta
       this.focar(x, y, e.tipo === 'raio' ? 1.05 : 1.08, e.tipo === 'raio' ? 0.3 : e.tipo === 'cometa' ? 0.28 : 0.45);
       CC.som.vibrar(20);
       if (e.tipo === 'raio') {

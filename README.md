@@ -80,6 +80,8 @@ O repositório precisa ser **público** para o app conseguir ver as versões sem
 
 Movimentos e estrelas das fases 31 a 230 vêm de `calibragem-geradas.js`, feito com o robô por `node testes/calibrar-geradas.js 230 12`. Depois da 230, uma conta tirada desses testes estima os movimentos. Se mudar o gerador, rode a calibragem de novo.
 
+No fim de uma fase vencida, `bonusFinal()` transforma os movimentos que sobraram em especiais e depois estoura, um a um, todo especial que ainda estiver no tabuleiro (inclusive os das cascatas). Esses pontos contam para as estrelas. Quando só a pontuação muda (e não a dificuldade), `node testes/reestrelas.js manuais` e `node testes/reestrelas.js geradas 12 31-80` (e os outros trechos, juntando os arquivos de /tmp) refazem só as metas de estrela, mantendo os movimentos.
+
 ## Camada de luz (efeitos)
 
 `jogo/js/telas/luz.js` desenha os brilhos em WebGL por cima do tabuleiro: partículas que se somam sem estourar no branco (brilho, faísca, anel e rastro). As joias continuam no canvas 2D (`arte.js`). Em `tabuleiro.js`, `carga()` faz a joia especial juntar energia e `coreografia()` monta o estouro de cada especial; a câmera (zoom, tremor e véu escuro) move o palco inteiro. Sem WebGL, a camada não aparece e o jogo segue igual.
