@@ -1,4 +1,6 @@
 /* Refaz só os pontos de 2 e 3 estrelas, mantendo os movimentos já calibrados (para quando mudam os pontos, não a dificuldade).
+   O robô joga com os movimentos de verdade da fase. 2 estrelas = pontos que o robô passa em 85% das vitórias; 3 estrelas = 60%.
+   Assim, vencer com movimentos sobrando (que viram especiais no fim) leva às 3 estrelas.
    Uso: node testes/reestrelas.js manuais [partidas]      → regrava jogo/js/nucleo/calibragem.js
         node testes/reestrelas.js geradas [partidas] de-até → grava /tmp/estrelas-de-até.json (juntar depois) */
 'use strict';
@@ -15,12 +17,11 @@ const [de, ate] = (process.argv[4] || (qual === 'manuais' ? '1-30' : '31-230')).
 CC.gerador.garantir(ate);
 const saida = {};
 for (let n = de; n <= ate; n++) {
-  const f = CC.fases[n - 1], linha = tab[n - base0], folga = f.dificil ? 4 : 3, mov = Math.max(6, linha[0] - folga);
+  const f = CC.fases[n - 1], linha = tab[n - base0], mov = linha[0];
   const pts = []; for (let i = 0; i < N; i++) { const r = jogar(Object.assign({}, f, { movimentos: mov }), (qual === 'manuais' ? 5000 : 7000) + i * 104729); if (r.venceu) pts.push(r.pontos); }
-  if (pts.length < 3) for (let i = 0; i < N; i++) { const r = jogar(Object.assign({}, f, { movimentos: linha[0] }), 9000 + i * 104729); if (r.venceu) pts.push(r.pontos); }
   pts.sort((a, b) => a - b);
   const q = (p) => (pts.length ? Math.round(pts[Math.min(pts.length - 1, Math.floor(p * pts.length))] / 100) * 100 : linha[1]);
-  saida[n] = [linha[0], q(0.35), Math.max(q(0.35) + 500, q(0.8))];
+  saida[n] = [linha[0], q(0.15), Math.max(q(0.15) + 500, q(0.4))];
   console.log(`fase ${n}: ${linha[0]} movimentos, estrelas ${linha[1]}/${linha[2]} → ${saida[n][1]}/${saida[n][2]}`);
 }
 if (qual === 'manuais') {

@@ -36,8 +36,8 @@
       const primeira = this.n === 1 && !CC.jogador.fase(1);
       this.vista = new CC.Vista(U.$('#tab', this.el), this.m, {
         aoTrocar: (a, b) => this.trocar(a, b), aoMartelo: (r, c) => this.martelo(r, c), aoTocarEspecial: (r, c) => this.tocarEspecial(r, c),
-        aoBonus: (b) => { const mv = U.$('#movs', this.el); U.$('b', mv).textContent = b.resta; mv.classList.remove('pulsa'); void mv.offsetWidth; mv.classList.add('pulsa'); },
-        aoPasso: () => this.hud(), dicaDepois: primeira ? 1200 : CC.config.dicaDepoisDe
+        aoBonus: (b) => { this.movMostrado = b.resta; const mv = U.$('#movs', this.el); U.$('b', mv).textContent = b.resta; mv.classList.remove('pulsa'); void mv.offsetWidth; mv.classList.add('pulsa'); },
+        aoPasso: (p) => { if (this.mostrado != null) this.mostrado += p.pontos || 0; this.hud(); }, dicaDepois: primeira ? 1200 : CC.config.dicaDepoisDe
       });
       this.montarObjetivos(); this.hud(); this.mostrarObjetivo();
     },
@@ -55,7 +55,7 @@
       if (this.modo === 'troca') { this.vista.sel = [r, c]; return; }
       const res = this.m.ativarToque(r, c); if (!res.ok) return;
       CC.som.vibrar(20);
-      await this.vista.animar(res.passos); this.hud(); this.conferir();
+      await this.animar(res.passos); this.hud(); this.conferir();
     },
     montarObjetivos() {
       U.$('#objs', this.el).innerHTML = this.m.objetivos.map((o, i) => `<li data-i="${i}" title="${U.esc(T().textoObjetivo(o))}"><img src="${T().iconeObjetivo(o)}" alt=""><b></b><span class="ok">${I.check}</span></li>`).join('');
@@ -65,22 +65,27 @@
       U.$$('.marca', this.el).forEach((m) => { m.innerHTML = I.estrela; });
       this.max = max;
     },
+    /* anima e faz o placar subir passo a passo (o motor já sabe o total, mas a tela só soma o que já estourou) */
+    async animar(passos) {
+      this.mostrado = this.m.pontos - passos.reduce((s, p) => s + (p.pontos || 0), 0);
+      try { await this.vista.animar(passos); } finally { this.mostrado = null; this.movMostrado = null; }
+    },
     hud() {
-      const m = this.m, el = this.el;
+      const m = this.m, el = this.el, pts = this.mostrado != null ? this.mostrado : m.pontos, movs = this.movMostrado != null ? this.movMostrado : m.mov;
       U.$('#vidahud b', el).textContent = CC.jogador.vidas();
       const mv = U.$('#movs', el), b = U.$('b', mv), antes = +b.textContent;
-      b.textContent = m.mov; mv.classList.toggle('poucos', m.mov <= 5);
-      if (antes !== m.mov) { mv.classList.remove('pulsa'); void mv.offsetWidth; mv.classList.add('pulsa'); }
+      b.textContent = movs; mv.classList.toggle('poucos', movs <= 5);
+      if (antes !== movs) { mv.classList.remove('pulsa'); void mv.offsetWidth; mv.classList.add('pulsa'); }
       m.objetivos.forEach((o, i) => {
         const li = U.$(`#objs li[data-i="${i}"]`, el), falta = Math.max(0, o.n - m.progresso(o));
         U.$('b', li).textContent = o.tipo === 'pontos' ? fmt(falta) : falta;
         if (!falta && !li.classList.contains('feito')) { li.classList.add('feito'); CC.som.tocar('estrelaGanha', 2); }
       });
-      U.$('.enchendo', el).style.width = Math.min(100, (m.pontos / this.max) * 100) + '%';
-      U.$('.pontos', el).textContent = fmt(m.pontos);
+      U.$('.enchendo', el).style.width = Math.min(100, (pts / this.max) * 100) + '%';
+      U.$('.pontos', el).textContent = fmt(pts);
       const [, s2, s3] = this.fase.estrelas;
-      U.$('.marca[data-i="2"]', el).classList.toggle('on', m.pontos >= s2);
-      U.$('.marca[data-i="3"]', el).classList.toggle('on', m.pontos >= s3);
+      U.$('.marca[data-i="2"]', el).classList.toggle('on', pts >= s2);
+      U.$('.marca[data-i="3"]', el).classList.toggle('on', pts >= s3);
       const R = CC.jogador.d.reforcos;
       U.$$('.ref', el).forEach((bt) => { const k = bt.dataset.ref; U.$('.qtd', bt).textContent = R[k]; bt.classList.toggle('vazio', !R[k]); bt.classList.toggle('ativo', this.modo === k); });
     },
@@ -91,13 +96,13 @@
       const r = this.m.trocar(a[0], a[1], b[0], b[1], livre);
       if (!r.ok) { if (r.troca) await this.vista.animInvalida(a, b); return; }
       if (livre) this.gastar('troca');
-      await this.vista.animar(r.passos); this.hud(); this.conferir();
+      await this.animar(r.passos); this.hud(); this.conferir();
     },
     async martelo(r, c) {
       if (this.fim || this.vista.travado) return;
       const res = this.m.martelo(r, c); if (!res.ok) return;
       this.gastar('martelo');
-      await this.vista.animar(res.passos); this.hud(); this.conferir();
+      await this.animar(res.passos); this.hud(); this.conferir();
     },
     gastar(k) { CC.jogador.usar(k); this.usados[k]++; this.modo = null; this.vista.modo = null; this.faixa(null); this.hud(); },
     async reforco(k) {
@@ -107,7 +112,7 @@
       if (!CC.jogador.d.reforcos[k]) { U.avisar('Você ganha mais reforços a cada 5 fases concluídas.'); return; }
       if (k === 'embaralhar') {
         this.gastar('embaralhar');
-        const r = this.m.reforcoEmbaralhar(); await this.vista.animar(r.passos); this.hud(); this.conferir(); return;
+        const r = this.m.reforcoEmbaralhar(); await this.animar(r.passos); this.hud(); this.conferir(); return;
       }
       this.modo = k; this.vista.modo = k === 'martelo' ? 'martelo' : null; this.vista.sel = null;
       this.faixa(k === 'martelo' ? 'Toque numa casa para quebrar' : 'Troque duas joias vizinhas, mesmo sem combinar');
@@ -128,7 +133,7 @@
       await new Promise((r) => setTimeout(r, 900));
       if (this.m.mov > 0 || this.m.especiaisNoTabuleiro().length) {
         v.texto(v.ox + v.L * this.m.W / 2, v.oy + v.L * this.m.H * 0.4, this.m.mov > 0 ? 'Movimentos viram especiais!' : 'Estourando os especiais!', '#bfe8ff', true);
-        const passos = this.m.bonusFinal(); await v.animar(passos); this.hud();
+        this.movMostrado = this.m.mov; const passos = this.m.bonusFinal(); await this.animar(passos); this.hud();
       }
       if (CC.gerador) CC.gerador.garantir(this.n + 10);   // abre o próximo capítulo gerado
       const nova = !CC.jogador.fase(this.n), est = this.m.estrelas(), presente = CC.jogador.vitoria(this.n, est, this.m.pontos), ultima = this.n === CC.fases.length;

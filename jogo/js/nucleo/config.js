@@ -2,7 +2,7 @@
 (function (CC) {
   'use strict';
   CC.config = {
-    versao: '1.7.0',
+    versao: '1.7.1',
     /* Aviso de versão nova no app Android: confere a última versão publicada no GitHub (releases). */
     atualizacao: { repo: 'HugoDalboni/astrogemas', arquivo: 'astrogemas.apk', intervaloHoras: 12 },
     /* Reforços com que o jogador começa. Usar um reforço e perder a fase devolve o reforço. */

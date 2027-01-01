@@ -17,7 +17,7 @@
     um(lista) { return lista[this.int(lista.length)]; }
   }
 
-  const PONTOS = { peca: 10, camada: 20, estrela: 500, tesouro: 300, criar: { lh: 60, lv: 60, cometa: 40, bomba: 80, prisma: 120 }, sobra: 150 };
+  const PONTOS = { peca: 10, camada: 20, estrela: 500, tesouro: 300, criar: { lh: 60, lv: 60, cometa: 40, bomba: 80, prisma: 120 }, sobra: 250, faxina: 200 };
   const VIZ = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const chave = (r, c) => r * 64 + c;
 
@@ -504,6 +504,7 @@
         const esp = this.especiaisNoTabuleiro(); if (!esp.length) break;
         const [r, c] = this.sorte.um(esp);
         const p = this.novoPasso('explosao', 1); p.bonus = { r, c, resta: 0, faxina: esp.length };
+        this.ganhar(p, PONTOS.faxina);   // cada especial que sobra vale um extra
         this.atingir(p, r, c); this.rodarFila(p);
         this.resolver(passos, null, p);
       }
