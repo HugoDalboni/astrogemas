@@ -87,3 +87,7 @@ No fim de uma fase vencida, `bonusFinal()` transforma os movimentos que sobraram
 `jogo/js/telas/luz.js` desenha os brilhos em WebGL por cima do tabuleiro: partículas que se somam sem estourar no branco (brilho, faísca, anel e rastro). As joias continuam no canvas 2D (`arte.js`). Em `tabuleiro.js`, `carga()` faz a joia especial juntar energia e `coreografia()` monta o estouro de cada especial; a câmera (zoom, tremor e véu escuro) move o palco inteiro. Sem WebGL, a camada não aparece e o jogo segue igual.
 
 A pasta `previa/` tem a página de prévia dos especiais usada para aprovar o visual.
+
+## Aviso de atualização no app
+
+`jogo/js/telas/atualizacao.js` primeiro pergunta à API do GitHub (`releases/latest`). Sem login, essa API aceita só 60 pedidos por hora por endereço de internet, e nas redes de celular muita gente divide o mesmo endereço. Quando ela recusa, o app lê a versão em `raw.githubusercontent.com` (o `config.js` da main e o `novidades/vX.Y.Z.md`) e baixa o APK de `releases/download/vX.Y.Z/astrogemas.apk`. A parte Android (`Ponte.java`) só aceita baixar APK desse endereço.

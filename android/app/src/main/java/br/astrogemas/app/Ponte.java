@@ -63,7 +63,7 @@ public class Ponte implements Runnable {
     @JavascriptInterface
     public void atualizar(final String url) {
         if (url == null || !url.startsWith(ORIGEM) || !url.endsWith(".apk") || url.contains("..")) {
-            avisar("CL.atualizacao.fim(false)");
+            avisar("CC.atualizacao.fim(false)");
             return;
         }
         if (baixando) return;
@@ -77,9 +77,9 @@ public class Ponte implements Runnable {
                 i.setDataAndType(Uri.parse("content://" + ArquivoApk.AUTORIDADE + "/astrogemas.apk"), ArquivoApk.TIPO);
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                 tela.runOnUiThread(() -> tela.startActivity(i));
-                avisar("CL.atualizacao.fim(true)");
+                avisar("CC.atualizacao.fim(true)");
             } catch (Exception e) {
-                avisar("CL.atualizacao.fim(false)");
+                avisar("CC.atualizacao.fim(false)");
             } finally {
                 baixando = false;
             }
@@ -102,7 +102,7 @@ public class Ponte implements Runnable {
                 int pct = total > 0 ? (int) (lido * 100 / total) : -1;
                 if (pct >= 0 && pct / 5 != ultimo / 5) {
                     ultimo = pct;
-                    avisar("CL.atualizacao.progresso(" + pct + ")");
+                    avisar("CC.atualizacao.progresso(" + pct + ")");
                 }
             }
         } finally {
