@@ -119,7 +119,7 @@
     if (c) return { movimentos: c[0], estrelas: [0, c[1], c[2]] };
     /* conta tirada da calibragem das fases 31 a 230 (movimentos por unidade da meta, com folga; pontos medianos das estrelas) */
     const m = new CC.Motor(Object.assign({ movimentos: 99 }, f), 1), o = m.objetivos[0];
-    const C = { cor: [0.87, 7900, 9400], nuvem: [0.53, 9800, 11600], gelo: [1.5, 6700, 8600], bloco: [2.3, 6100, 7900], tesouro: [4.5, 10000, 11600], especial: [3.6, 7700, 9500], estrela: [9, 11100, 12900] }[o.tipo] || [1, 6000, 8000];
+    const C = { cor: [0.87, 5000, 6600], nuvem: [0.53, 6100, 8100], gelo: [1.5, 4500, 6000], bloco: [2.3, 4100, 5500], tesouro: [4.5, 6100, 8100], especial: [3.6, 5000, 6700], estrela: [9, 6800, 9000] }[o.tipo] || [1, 6000, 8000];
     const mov = Math.max(18, Math.ceil(o.n * C[0])) + (f.dificil ? 4 : 0);
     return { movimentos: Math.min(60, mov), estrelas: [0, C[1], C[2]] };
   }
